@@ -65,6 +65,24 @@ class TestMVP(unittest.TestCase):
         self.assertEqual(first["summary"]["total"], 13)
         self.assertEqual(first["summary"], second["summary"])
 
+    def test_api_settings_panel_and_key_safety(self):
+        page = mvp.PAGE
+        self.assertIn('type="password" id="apiKey"', page)       # 密钥掩码输入
+        self.assertIn("localStorage.setItem(API_STORAGE_KEY", page)  # 只存浏览器本地
+        self.assertIn("localStorage.removeItem(API_STORAGE_KEY", page)
+        self.assertIn("请勿在共享电脑上填写", page)
+        self.assertIn("未调用大模型 API", page)                    # 转人工不调 API
+        self.assertIn("只能依据用户给出的检索片段回答", page)        # 提示词约束
+        self.assertIn("未标注有效引用编号", page)                    # 无引用降级
+        # 本地服务接口不接收密钥：/api/ask 请求体只有 question
+        self.assertIn("body:JSON.stringify({question:q})", page)
+        self.assertNotIn("apiKey:cfg", page)
+
+    def test_eval_stays_local_rule_based(self):
+        # 评测不依赖 API：无任何密钥配置时结果与此前一致且可复跑
+        result = mvp.run_eval(self.kb)
+        self.assertEqual(result["summary"]["passed"], 13)
+
 
 if __name__ == "__main__":
     unittest.main()

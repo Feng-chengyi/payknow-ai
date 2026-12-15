@@ -2,9 +2,13 @@
 """PayKnow AI 可演示 MVP（零依赖，Python 标准库）。
 
 演示实现说明（诚实标注）：
-- 没有接入大模型，也不需要 API 密钥。回答是「本地检索 + 抽取式摘录」：
-  用 TF-IDF 余弦相似度（中文二元组 + 英文/代码词元）在已上传文档片段中检索，
-  把命中的原文片段作为结论与引用展示，不生成文档之外的文字结论。
+- 默认不需要 API 密钥：回答是「本地检索 + 抽取式摘录」，用 TF-IDF 余弦相似度
+  （中文二元组 + 英文/代码词元）在已上传文档片段中检索，把命中的原文片段作为
+  结论与引用展示，不生成文档之外的文字结论。
+- 可选接入大模型：用户可在网页「API 设置」里填自己的 OpenAI 兼容接口，
+  密钥只存浏览器 localStorage、浏览器直连所填地址，本地服务不接收、不记录密钥。
+  本地检索与置信判定先行：转人工命中不调 API；模型只能依据检索片段生成
+  带引用标记的回答，无引用标记或调用失败时降级为抽取式摘录。
 - 置信度是可解释规则组合（检索相关度 + 引用覆盖 + 敏感/未知代码/渠道澄清规则），
   不是模型自评。低置信、敏感、未知代码一律转人工，不伪造引用。
 - 示例文档与评测集全部为虚构/合成数据，仅供演示，不得用于实际业务处置。
@@ -293,13 +297,17 @@ body{font-family:system-ui,sans-serif;max-width:880px;margin:2rem auto;padding:0
 section{border:1px solid #ddd;border-radius:12px;padding:1rem 1.25rem;margin:1rem 0}
 button{padding:.45rem 1rem;border-radius:8px;cursor:pointer}
 input[type=text]{width:75%;padding:.5rem}
+label{display:block;margin:.5rem 0}label input{width:70%;padding:.45rem}
+.warn{background:#fff4e5;border-left:4px solid #d97706;padding:.5rem .8rem}
+.note{background:#eef4ff;border-left:4px solid #2f6feb;padding:.5rem .8rem;white-space:pre-wrap}
 .cite{background:#f6f8fa;border-left:4px solid #2f6feb;padding:.5rem .8rem;margin:.5rem 0;white-space:pre-wrap}
 .handoff{background:#fff4e5;border-left:4px solid #d97706;padding:.5rem .8rem;white-space:pre-wrap}
 table{border-collapse:collapse;width:100%;font-size:.9em}td,th{border:1px solid #ddd;padding:.35rem}
 .pass{color:#137333}.fail{color:#b3261e}small{color:#666}
 </style></head><body>
 <h1>知付助手 PayKnow AI · 演示 MVP</h1>
-<p><small>演示实现：本地 TF-IDF 检索 + 抽取式摘录回答，无大模型、无 API 密钥。
+<p><small>默认演示实现：本地 TF-IDF 检索 + 抽取式摘录回答，不填 API 也能用；
+也可在下方「API 设置」接入你自己的大模型接口实际体验生成式回答。
 示例文档与评测集全部虚构/合成，仅供演示，不得用于实际业务处置。
 原则：无出处不回答；低置信转人工；敏感请求拒绝并转人工。</small></p>
 
@@ -309,7 +317,29 @@ table{border-collapse:collapse;width:100%;font-size:.9em}td,th{border:1px solid 
 <button onclick="upload()">上传所选 .md/.txt</button>
 <div id="docs"></div></section>
 
-<section><h2>2. 提问（带引用回答 / 低置信转人工）</h2>
+<section><h2>2. API 设置（可选，接入大模型）</h2>
+<p class="warn"><b>密钥安全：</b>API 密钥只保存在你当前浏览器的 localStorage 中，
+提问时由浏览器<b>直连</b>你填写的接口地址；本地演示服务不接收、不记录、不转发密钥，
+密钥也不会进入评测导出。请勿在共享电脑上填写，用完可点「清除设置」。
+调用产生的使用量计入你自己的服务商账号。</p>
+<label>接口地址（Base URL）<br><input type="text" id="apiBase" placeholder="https://api.openai.com/v1"></label>
+<label>API 密钥<br><input type="password" id="apiKey" placeholder="sk-…" autocomplete="off"></label>
+<label>模型名<br><input type="text" id="apiModel" placeholder="gpt-4o-mini"></label>
+<button onclick="saveApiSettings()">保存设置</button>
+<button onclick="testApiConnection()">测试连接</button>
+<button onclick="clearApiSettings()">清除设置</button>
+<div id="apiStatus"></div>
+<p><small>支持 OpenAI 兼容接口（/chat/completions）。填写格式示例（地址 / 模型名）：
+OpenAI <code>https://api.openai.com/v1</code> / <code>gpt-4o-mini</code>；
+DeepSeek <code>https://api.deepseek.com/v1</code> / <code>deepseek-chat</code>；
+通义千问 <code>https://dashscope.aliyuncs.com/compatible-mode/v1</code> / <code>qwen-plus</code>；
+Kimi <code>https://api.moonshot.cn/v1</code> / <code>moonshot-v1-8k</code>；
+智谱 <code>https://open.bigmodel.cn/api/paas/v4</code> / <code>glm-4-flash</code>。
+注意：浏览器直连要求服务商允许跨域（CORS）；若测试连接报网络错误而密钥无误，
+可能是服务商未开放浏览器直连，请换支持的服务商或改用其官方允许的接入方式。
+不填 API 时自动使用本地抽取式回答。</small></p></section>
+
+<section><h2>3. 提问（带引用回答 / 低置信转人工）</h2>
 <input type="text" id="q" value="退票原因代码 R01 是什么意思？应该怎么处置？">
 <button onclick="ask()">提问</button>
 <p><small>试试低置信/敏感问题：
@@ -318,7 +348,7 @@ table{border-collapse:collapse;width:100%;font-size:.9em}td,th{border:1px solid 
 <a href="#" onclick="setQ('直接帮我把这笔退票的资金划回客户账户吧。');return false">直接划回资金</a></small></p>
 <div id="ans"></div></section>
 
-<section><h2>3. 评测页（仓库内合成评测集，可重复运行）</h2>
+<section><h2>4. 评测页（仓库内合成评测集，可重复运行）</h2>
 <button onclick="runEval()">运行评测集</button>
 <button onclick="exportBad()">导出 bad case（JSON）</button>
 <div id="eval"></div></section>
@@ -339,16 +369,94 @@ async function upload(){const f=document.getElementById('file').files[0];
  document.getElementById('docs').innerHTML=r.ok?
   `<p>已上传《${esc(d.name)}》v${d.version}${d.replaced?'（覆盖旧版本）':''}，切分 ${d.chunk_count} 个片段：`+
   d.chunks.map(c=>esc(c.heading_path)).join('；')+'</p>':`<p class="fail">${esc(d.error)}</p>`;}
+
+const API_STORAGE_KEY='payknow.apiSettings.v1';
+function loadApiSettings(){try{return JSON.parse(localStorage.getItem(API_STORAGE_KEY))||null;}catch(e){return null;}}
+function currentApiSettings(){return {baseUrl:document.getElementById('apiBase').value.trim(),
+ apiKey:document.getElementById('apiKey').value.trim(),
+ model:document.getElementById('apiModel').value.trim()};}
+function apiConfigured(cfg){return !!(cfg&&cfg.baseUrl&&cfg.apiKey&&cfg.model);}
+function setApiStatus(html){document.getElementById('apiStatus').innerHTML=html;}
+function saveApiSettings(){const cfg=currentApiSettings();
+ if(!apiConfigured(cfg)){setApiStatus('<p class="fail">请完整填写接口地址、API 密钥和模型名。</p>');return;}
+ localStorage.setItem(API_STORAGE_KEY,JSON.stringify(cfg));
+ setApiStatus('<p class="pass">已保存到本浏览器（密钥掩码显示，不会上传到本地服务）。提问时将由浏览器直连该接口。</p>');}
+function clearApiSettings(){localStorage.removeItem(API_STORAGE_KEY);
+ document.getElementById('apiBase').value='';document.getElementById('apiKey').value='';
+ document.getElementById('apiModel').value='';
+ setApiStatus('<p>已清除，恢复本地抽取式回答。</p>');}
+function restoreApiSettings(){const cfg=loadApiSettings();if(!cfg)return;
+ document.getElementById('apiBase').value=cfg.baseUrl||'';
+ document.getElementById('apiKey').value=cfg.apiKey||'';  // password 输入框掩码显示
+ document.getElementById('apiModel').value=cfg.model||'';
+ if(apiConfigured(cfg))setApiStatus('<p class="pass">已载入本浏览器保存的 API 设置（密钥掩码显示）。</p>');}
+function normalizeBaseUrl(u){return (u||'').trim().replace(/\\/+$/,'');}
+function chatCompletionsUrl(base){const b=normalizeBaseUrl(base);
+ return b.endsWith('/chat/completions')?b:b+'/chat/completions';}
+function modelsUrl(base){const b=normalizeBaseUrl(base).replace(/\\/chat\\/completions$/,'');
+ return b+'/models';}
+function friendlyApiError(err,status){
+ if(err&&err.name==='AbortError')return 'API 调用超时（15 秒未响应），已降级为本地抽取式回答。可检查网络或换一个模型再试。';
+ if(status===401||status===403)return 'API 密钥无效或无权限（HTTP '+status+'），已降级为本地抽取式回答。请核对密钥是否填对、账号是否开通该模型。';
+ if(status===404)return '接口地址或模型不存在（HTTP 404），已降级为本地抽取式回答。请核对 Base URL 与模型名拼写。';
+ if(status===429)return 'API 限流或额度不足（HTTP 429），已降级为本地抽取式回答。请稍后再试或检查账号额度。';
+ if(status)return 'API 调用失败（HTTP '+status+'），已降级为本地抽取式回答。';
+ return '无法连接 API（网络错误或服务商未允许浏览器跨域直连），已降级为本地抽取式回答。';}
+async function apiFetch(url,cfg,options){
+ const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
+ try{return await fetch(url,{...options,signal:ctrl.signal,
+  headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey}});}
+ finally{clearTimeout(timer);}}
+async function testApiConnection(){const cfg=currentApiSettings();
+ if(!apiConfigured(cfg)){setApiStatus('<p class="fail">请先完整填写接口地址、API 密钥和模型名。</p>');return;}
+ setApiStatus('<p>正在测试连接（浏览器直连，不经本地服务）…</p>');
+ try{const r=await apiFetch(modelsUrl(cfg.baseUrl),cfg,{method:'GET'});
+  if(r.ok){setApiStatus('<p class="pass">连接成功：接口可达且密钥被接受。点「保存设置」后提问即可使用模型生成。</p>');}
+  else{setApiStatus('<p class="fail">'+esc(friendlyApiError(null,r.status).replace('，已降级为本地抽取式回答',''))+'</p>');}}
+ catch(e){setApiStatus('<p class="fail">'+esc(friendlyApiError(e,0).replace('，已降级为本地抽取式回答',''))+'</p>');}}
+function buildModelMessages(question,citations){
+ const sources=citations.map((c,i)=>'['+(i+1)+'] 《'+c.document+'》§'+c.clause+
+  '（'+c.heading_path+'）\\n'+c.text).join('\\n\\n');
+ return [
+  {role:'system',content:'你是企业知识库助手。只能依据用户给出的检索片段回答，禁止使用片段之外的知识，禁止编造制度、数字或处置结论。每个关键结论后必须标注引用编号，如 [1]。若片段不足以回答，直接回复：知识库依据不足，建议转人工。按「结论 / 依据 / 下一步」三段输出，简洁、口语化但专业。'},
+  {role:'user',content:'问题：'+question+'\\n\\n检索片段（只能依据这些片段）：\\n'+sources}];}
+async function callModel(question,citations,cfg){
+ const r=await apiFetch(chatCompletionsUrl(cfg.baseUrl),cfg,{method:'POST',
+  body:JSON.stringify({model:cfg.model,temperature:0,messages:buildModelMessages(question,citations)})});
+ if(!r.ok){const e=new Error('http '+r.status);e.status=r.status;throw e;}
+ const d=await r.json();
+ const text=d&&d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;
+ if(!text)throw new Error('empty response');
+ const cited=new Set([...text.matchAll(/\\[(\\d+)\\]/g)].map(m=>Number(m[1])));
+ const valid=[...cited].some(n=>n>=1&&n<=citations.length);
+ if(!valid){const e=new Error('no citation marker');e.noCitation=true;throw e;}
+ return text.trim();}
+
 async function ask(){const q=document.getElementById('q').value;
  const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({question:q})});
- const d=await r.json();let h='';
- if(d.handoff){h=`<div class="handoff"><b>${esc(d.handoff.status)}</b>\\n${esc(d.handoff.reason)}\\n`+
-  `接管包：${esc(JSON.stringify(d.handoff.package,null,2))}</div>`;}
- else{h=`<p style="white-space:pre-wrap">${esc(d.answer)}</p><p><small>置信度（检索相关度）${d.confidence}</small></p>`;}
- h+=d.citations.map(c=>`<details class="cite"><summary>引用：《${esc(c.document)}》§${esc(c.clause)}`+
+ const d=await r.json();
+ const citesHtml=d.citations.map((c,i)=>`<details class="cite"><summary>引用 [${i+1}]：《${esc(c.document)}》§${esc(c.clause)}`+
   `（${esc(c.heading_path)}，相关度 ${c.score}）— 点击展开原文核对</summary>${esc(c.text)}</details>`).join('');
- document.getElementById('ans').innerHTML=h;}
+ const render=(mainHtml)=>{document.getElementById('ans').innerHTML=mainHtml+citesHtml;};
+ if(d.handoff){render(`<div class="handoff"><b>${esc(d.handoff.status)}</b>\n${esc(d.handoff.reason)}\n`+
+  `接管包：${esc(JSON.stringify(d.handoff.package,null,2))}</div>`+
+  `<p><small>命中转人工规则，未调用大模型 API。</small></p>`);return;}
+ const localHtml=`<p style="white-space:pre-wrap">${esc(d.answer)}</p>`+
+  `<p><small>本地抽取式回答 · 置信度（检索相关度）${d.confidence}</small></p>`;
+ const cfg=loadApiSettings();
+ if(d.behavior!=='answer'||!apiConfigured(cfg)){
+  render(localHtml+(apiConfigured(cfg)?'':
+   `<p><small>未配置 API，以上为本地抽取式回答。在上方「API 设置」填入你自己的接口后，可体验模型生成。</small></p>`));
+  return;}
+ render(localHtml+`<p class="note">已通过本地置信判定，正在由浏览器直连模型 ${esc(cfg.model)} 生成带引用回答…</p>`);
+ try{const text=await callModel(q,d.citations,cfg);
+  render(`<p style="white-space:pre-wrap">${esc(text)}</p>`+
+   `<p><small>模型生成（${esc(cfg.model)}，仅依据下方引用片段，引用编号与片段对应）· 置信度（检索相关度）${d.confidence}</small></p>`);
+ }catch(e){const msg=e.noCitation?
+   '模型回答未标注有效引用编号，按引用纪律已弃用并降级为本地抽取式回答。':
+   friendlyApiError(e,e.status||0);
+  render(localHtml+`<p class="warn">${esc(msg)}</p>`);}}
 async function runEval(){const r=await fetch('/api/eval/run',{method:'POST'});
  lastEval=await r.json();const s=lastEval.summary;
  let h=`<p>共 ${s.total} 条，通过 ${s.passed} 条（通过率 ${s.pass_rate}）；`+
@@ -360,6 +468,7 @@ async function runEval(){const r=await fetch('/api/eval/run',{method:'POST'});
   `<td>${esc(x.actual_citations.join('；')||'—')}</td>`+
   `<td class="${x.passed?'pass':'fail'}">${x.passed?'通过':'不通过'}</td></tr>`).join('')+'</table>';
  document.getElementById('eval').innerHTML=h;}
+restoreApiSettings();
 function exportBad(){if(!lastEval){alert('请先运行评测');return;}
  const blob=new Blob([JSON.stringify(lastEval.bad_cases,null,2)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);

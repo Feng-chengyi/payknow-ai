@@ -23,6 +23,162 @@ function tokenize(text) {
   return tokens;
 }
 
+/* ---------- 安全 Markdown 渲染（零依赖子集） ----------
+   先整体 HTML 转义，再处理标题/粗斜体/代码/列表/引用/链接；
+   上传文档与模型输出里的原始 HTML 只会以文本形式出现，不会执行。 */
+function highlightTerms(question) {
+  const terms = new Set();
+  for (const m of String(question || '').toUpperCase().matchAll(CODE_RE)) terms.add(m[1]);
+  const cleaned = String(question || '')
+    .replace(/是什么|什么意思|应该|怎么|请问|一下|的|了|吗|呢|[？?。！!，,、：:；;]/g, ' ');
+  for (const seg of cleaned.split(/\s+/))
+    if (seg.length >= 2 && seg.length <= 8) terms.add(seg);
+  for (const t of ['退票', '处置', '通知', '排查', '重发', '渠道', '站内', '短信',
+                   '余额', '冻结', '时限', '版本', '生效', '新规', '记录'])
+    if (String(question || '').includes(t)) terms.add(t);
+  return [...terms].sort((a, b) => b.length - a.length);
+}
+function highlightHtml(html, question) {
+  const terms = highlightTerms(question)
+    .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!terms.length) return html;
+  const re = new RegExp('(' + terms.join('|') + ')', 'gi');
+  return html.split(/(<[^>]+>)/g)
+    .map(part => part.startsWith('<') ? part : part.replace(re, '<mark>$1</mark>'))
+    .join('');
+}
+function inlineMd(text, highlightQuestion) {
+  const stash = [];
+  const keep = html => { stash.push(html); return '\u0001' + (stash.length - 1) + '\u0002'; };
+  let s = esc(text);
+  s = s.replace(/`([^`\n]+)`/g, (m, code) => keep('<code>' + code + '</code>'));
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    (m, label, url) => keep('<a href="' + url + '" target="_blank" rel="noopener">' + label + '</a>'));
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  s = s.replace(/\u0001(\d+)\u0002/g, (m, i) => stash[Number(i)]);
+  if (highlightQuestion) s = highlightHtml(s, highlightQuestion);
+  return s;
+}
+function renderMd(text, highlightQuestion) {
+  const out = [];
+  let para = [], list = null, quote = [];
+  const flushPara = () => {
+    if (para.length) { out.push('<p>' + para.map(l => inlineMd(l, highlightQuestion)).join('<br>') + '</p>'); para = []; }
+  };
+  const flushList = () => {
+    if (list) {
+      out.push('<' + list.type + '>' + list.items.map(i => '<li>' + inlineMd(i, highlightQuestion) + '</li>').join('') + '</' + list.type + '>');
+      list = null;
+    }
+  };
+  const flushQuote = () => {
+    if (quote.length) { out.push('<blockquote>' + quote.map(l => inlineMd(l, highlightQuestion)).join('<br>') + '</blockquote>'); quote = []; }
+  };
+  const flushAll = () => { flushPara(); flushList(); flushQuote(); };
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trim();
+    if (!line) { flushAll(); continue; }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) { flushAll(); out.push('<hr>'); continue; }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      flushAll();
+      const lvl = Math.min(h[1].length + 2, 6);
+      out.push('<h' + lvl + '>' + inlineMd(h[2], highlightQuestion) + '</h' + lvl + '>');
+      continue;
+    }
+    const q = line.match(/^>\s?(.*)$/);
+    if (q) { flushPara(); flushList(); quote.push(q[1]); continue; }
+    const ul = line.match(/^[-*]\s+(.*)$/);
+    const ol = line.match(/^\d+[.、]\s+(.*)$/);
+    if (ul || ol) {
+      flushPara(); flushQuote();
+      const type = ul ? 'ul' : 'ol';
+      if (!list || list.type !== type) { flushList(); list = {type, items: []}; }
+      list.items.push((ul || ol)[1]);
+      continue;
+    }
+    flushList(); flushQuote(); para.push(line);
+  }
+  flushAll();
+  return out.join('');
+}
+
+/* ---------- 句子级摘录：条款定出处，句子定展示 ---------- */
+function splitUnits(text) {
+  const units = [];
+  String(text || '').split('\n').forEach((raw, lineIdx) => {
+    let line = raw.trim();
+    if (!line || /^#{1,6}\s+/.test(line)) return;
+    line = line.replace(/^>\s?/, '');
+    const parts = line.match(/[^。！？；;]+[。！？；;]?/g) || [line];
+    for (const p of parts) {
+      const t = p.trim();
+      if (t) units.push({text: t, line: lineIdx});
+    }
+  });
+  return units;
+}
+function sentenceScore(unitText, question) {
+  const qTokens = new Set(tokenize(question));
+  const uTokens = new Set(tokenize(unitText));
+  let score = 0;
+  for (const t of qTokens) if (uTokens.has(t)) score += (kb.idf.get(t) ?? 1);
+  score /= Math.sqrt(Math.max(uTokens.size, 1));
+  const upper = unitText.toUpperCase();
+  for (const m of String(question || '').toUpperCase().matchAll(CODE_RE)) {
+    if (upper.includes('**' + m[1])) score += 12;
+    else if (upper.includes(m[1])) score += 8;
+  }
+  for (const term of highlightTerms(question))
+    if (term.length >= 2 && unitText.includes(term)) score += 0.6;
+  return score;
+}
+function excerptFor(question, text, maxLen = 210) {
+  const units = splitUnits(text);
+  const fullLength = String(text || '').replace(/\s+/g, '').length;
+  if (!units.length) return {text: '', length: 0, fullLength, truncated: false};
+  let best = 0, bestScore = -1;
+  units.forEach((u, i) => {
+    const s = sentenceScore(u.text, question);
+    if (s > bestScore) { bestScore = s; best = i; }
+  });
+  const qCodes = new Set([...String(question || '').toUpperCase().matchAll(CODE_RE)].map(m => m[1]));
+  /* 不跨到别的代码条目：问 R01 就不能把 R02 的处置带进来 */
+  const blocked = u => [...u.text.toUpperCase().matchAll(CODE_RE)].some(m => !qCodes.has(m[1]));
+  let start = best, end = best;
+  const curLen = () => units.slice(start, end + 1).reduce((s, u) => s + u.text.length, 0);
+  while (end + 1 < units.length && curLen() < 130 && !blocked(units[end + 1])
+         && curLen() + units[end + 1].text.length <= maxLen) end++;
+  while (start - 1 >= 0 && curLen() < 130 && !blocked(units[start - 1])
+         && units[start - 1].line === units[start].line
+         && curLen() + units[start - 1].text.length <= maxLen) start--;
+  let out = '';
+  units.slice(start, end + 1).forEach((u, i, arr) => {
+    let t = u.text;
+    if (i === 0 && start > 0) t = t.replace(/^[-*]\s+/, '');
+    if (i > 0 && u.line !== arr[i - 1].line) out += '\n';
+    out += t;
+  });
+  let sliced = false;
+  if (out.length > maxLen) {
+    sliced = true;
+    const terms = highlightTerms(question);
+    let idx = -1;
+    for (const term of terms) { idx = out.toUpperCase().indexOf(term.toUpperCase()); if (idx >= 0) break; }
+    const from = Math.max(0, (idx >= 0 ? idx : 0) - 60);
+    out = out.slice(from, from + maxLen).replace(/^[-*]\s+/, '');
+    if ((out.match(/\*\*/g) || []).length % 2) out = out.replace(/\*\*/g, '');
+    if ((out.match(/`/g) || []).length % 2) out = out.replace(/`/g, '');
+    out = (from > 0 ? '… ' : '') + out + ' …';
+  } else {
+    if (start > 0) out = '… ' + out;
+    if (end < units.length - 1) out += ' …';
+  }
+  const length = out.replace(/[*`#>\-…\s]/g, '').length;
+  return {text: out, length, fullLength, truncated: sliced || start > 0 || end < units.length - 1};
+}
+
 function chunkDocument(name, content) {
   const chunks = []; let path = [], buf = [];
   const flush = () => {
@@ -97,8 +253,13 @@ class KnowledgeBase {
 }
 
 const kb = new KnowledgeBase();
-const citationOf = (score, c) => ({document: c.document, clause: c.clause,
-  heading_path: c.heading_path, text: c.text, score: Math.round(score * 10000) / 10000});
+const citationOf = (score, c, question) => {
+  const ex = excerptFor(question || '', c.text);
+  return {document: c.document, clause: c.clause, heading_path: c.heading_path,
+    text: c.text, excerpt: ex.text, excerpt_length: ex.length,
+    full_length: ex.fullLength, truncated: ex.truncated,
+    score: Math.round(score * 10000) / 10000};
+};
 
 function handoff(question, reason, evidence) {
   return {behavior: 'handoff', answer: null, citations: evidence, confidence: 0,
@@ -116,7 +277,7 @@ function askLocal(question) {
   const topScore = results.length ? results[0][0] : 0;
   const citations = results
     .filter(([s]) => s >= ANSWER_THRESHOLD && s >= topScore * CITATION_RATIO)
-    .slice(0, 3).map(([s, c]) => citationOf(s, c));
+    .slice(0, 3).map(([s, c]) => citationOf(s, c, question));
   for (const [pattern, label] of SENSITIVE_RULES)
     if (pattern.test(question))
       return handoff(question, `命中敏感规则：${label}。AI 助手不执行此类动作，已转人工。`, citations.slice(0, 1));
@@ -132,16 +293,15 @@ function askLocal(question) {
       !question.includes('站内') && !question.includes('短信')) {
     const both = citations.filter(c => ['3.1', '3.2'].includes(c.clause));
     if (both.length === 2) return {behavior: 'clarify_or_handoff',
-      answer: '重发上限依赖渠道，请先确认是站内通知还是短信：\n· 站内通知：最多重发 3 次（见引用 3.1）\n· 短信通知：最多重发 2 次（见引用 3.2）',
+      answer: '重发上限依赖渠道，请先确认是站内通知还是短信：\n- 站内通知：最多重发 **3 次** [1]\n- 短信通知：最多重发 **2 次** [2]',
       citations: both, confidence: Math.round(topScore * 10000) / 10000, handoff: null};
   }
   if (topScore < ANSWER_THRESHOLD || !citations.length)
     return handoff(question,
       `低置信度：最高检索相关度 ${topScore.toFixed(3)} 低于阈值 ${ANSWER_THRESHOLD}，知识库中无足够依据，已转人工。`, []);
   const primary = citations[0];
-  const conclusion = primary.text.replace(/\*\*/g, '').trim();
   return {behavior: 'answer',
-    answer: `结论（摘录自《${primary.document}》${primary.clause}）：${conclusion}\n依据：见引用原文，直接对。\n下一步：按引用条款处置并记录；口径不一致时转人工确认。`,
+    answer: `结论：\n${primary.excerpt} [1]\n依据：右边是《${primary.document}》条款 ${primary.clause} 的原文摘录，点编号能定位到对应卡片。\n下一步：按引用条款处置并记录；口径不一致时转人工确认。`,
     citations, confidence: Math.round(topScore * 10000) / 10000, handoff: null};
 }
 
@@ -278,14 +438,14 @@ function setView(view) {
   $('tabEval').classList.toggle('active', view === 'eval');
   $('tabAsk').setAttribute('aria-selected', view === 'ask');
   $('tabEval').setAttribute('aria-selected', view === 'eval');
-  $('headHint').textContent = view === 'ask' ? '引用原文在右边，直接对' : '合成评测，只证明流程跑得通';
+  $('headHint').textContent = view === 'ask' ? '引用摘录在右边，点编号定位' : '合成评测，只证明流程跑得通';
   if (view === 'eval') {
     $('evidenceTitle').textContent = '评测说明';
     $('evidenceHint').textContent = '';
     $('evidence').innerHTML = `<div class="evidence-empty">
       判定口径：实际行为和期望一致，且有期望引用时至少命中一条。<br><br>
       13 条题覆盖：正常应答、引用命中、渠道澄清、无知识转人工、敏感请求、未知代码。<br><br>
-      这是我虚构的合成题，满分只说明判定流程在示例上成立，不代表真实业务准确率。切回「问答」能看到引用原文。</div>`;
+      这是我虚构的合成题，满分只说明判定流程在示例上成立，不代表真实业务准确率。切回「问答」能看到引用摘录。</div>`;
   }
 }
 $('tabAsk').addEventListener('click', () => { setView('ask'); setMobile('ask'); });
@@ -309,10 +469,11 @@ $('settingsBtn').addEventListener('click', () => openModal('settingsModal'));
 $('settingsClose').addEventListener('click', () => closeModal('settingsModal'));
 $('aboutBtn').addEventListener('click', () => openModal('aboutModal'));
 $('aboutClose').addEventListener('click', () => closeModal('aboutModal'));
-for (const id of ['settingsModal', 'aboutModal'])
+$('clauseClose').addEventListener('click', () => closeModal('clauseModal'));
+for (const id of ['settingsModal', 'aboutModal', 'clauseModal'])
   $(id).addEventListener('click', e => { if (e.target === $(id)) closeModal(id); });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeModal('settingsModal'); closeModal('aboutModal'); }
+  if (e.key === 'Escape') { closeModal('settingsModal'); closeModal('aboutModal'); closeModal('clauseModal'); }
 });
 $('toggleKeyBtn').addEventListener('click', () => {
   const input = $('apiKey');
@@ -346,39 +507,54 @@ $('fileInput').addEventListener('change', async e => {
   e.target.value = '';
 });
 
-/* 右栏证据：引用原文平铺，不折叠 */
-function renderEvidence(citations, title = '引用原文') {
-  $('evidenceTitle').textContent = title;
-  $('evidenceHint').textContent = citations.length ? '点回答里的编号能定位' : '';
-  $('evidence').innerHTML = citations.length ? citations.map((c, i) =>
-    `<article class="cite-card" id="cite-${i + 1}">
+/* 右栏证据：句子级摘录平铺，完整条款点按钮弹窗看 */
+let currentCitations = [], currentQuestion = '';
+function citeCardHtml(c, i) {
+  return `<article class="cite-card" id="cite-${i + 1}">
        <div class="cite-head"><span class="cite-num">${i + 1}</span>
          <span class="cite-doc">${esc(c.document)}</span>
          <span class="cite-clause">条款 ${esc(c.clause)}</span></div>
        <div class="cite-path">${esc(c.heading_path)}</div>
-       <div class="cite-text">${esc(c.text.replace(/\*\*/g, ''))}</div>
-       <div class="cite-score">检索相关度 ${c.score}</div>
-     </article>`).join('')
-    : '<div class="evidence-empty">这次没有引用——没查到足够依据，所以不硬答。</div>';
+       <div class="cite-text md">${renderMd(c.excerpt || c.text, currentQuestion)}</div>
+       <div class="cite-foot">
+         <span class="cite-score">相关度 ${c.score} · 摘录 ${c.excerpt_length}/${c.full_length} 字</span>
+         ${c.truncated ? `<button class="btn btn-mini full-btn" type="button" data-full="${i}">查看完整条款</button>` : ''}
+       </div>
+     </article>`;
 }
-function renderPackage(pkg, evidence) {
+function bindFullButtons() {
+  document.querySelectorAll('.full-btn').forEach(b =>
+    b.addEventListener('click', () => {
+      const c = currentCitations[Number(b.dataset.full)];
+      if (!c) return;
+      $('clauseTitle').textContent = `${c.document} · 条款 ${c.clause}`;
+      $('clausePath').textContent = c.heading_path;
+      $('clauseBody').innerHTML = renderMd(c.text, currentQuestion);
+      openModal('clauseModal');
+    }));
+}
+function renderEvidence(citations, title = '引用摘录', question = '') {
+  currentCitations = citations; currentQuestion = question;
+  $('evidenceTitle').textContent = title;
+  $('evidenceHint').textContent = citations.length ? '点回答里的编号能定位' : '';
+  $('evidence').innerHTML = citations.length ? citations.map(citeCardHtml).join('')
+    : '<div class="evidence-empty">这次没有引用——没查到足够依据，所以不硬答。</div>';
+  bindFullButtons();
+}
+function renderPackage(pkg, evidence, question = '') {
+  currentCitations = evidence; currentQuestion = question;
   $('evidenceTitle').textContent = '接管单';
   $('evidenceHint').textContent = '交给人工时带上这些';
   $('evidence').innerHTML = `<div class="package"><h3>转人工接管单</h3><dl>
-      <dt>问题</dt><dd>${esc(pkg.question)}</dd>
-      <dt>触发原因</dt><dd>${esc(pkg.trigger_reason)}</dd>
+      <dt>问题</dt><dd><div class="md">${renderMd(pkg.question)}</div></dd>
+      <dt>触发原因</dt><dd><div class="md">${renderMd(pkg.trigger_reason)}</div></dd>
       <dt>已查证据</dt><dd>${pkg.evidence.length
         ? pkg.evidence.map(e => `《${esc(e.document)}》条款 ${esc(e.clause)}`).join('；')
         : '无'}</dd>
-      <dt>建议核查</dt><dd><ul>${pkg.suggested_checks.map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd>
+      <dt>建议核查</dt><dd><ul>${pkg.suggested_checks.map(x => `<li>${inlineMd(x)}</li>`).join('')}</ul></dd>
     </dl></div>`
-    + evidence.map((c, i) =>
-      `<article class="cite-card" id="cite-${i + 1}">
-         <div class="cite-head"><span class="cite-num">${i + 1}</span>
-           <span class="cite-doc">${esc(c.document)}</span>
-           <span class="cite-clause">条款 ${esc(c.clause)}</span></div>
-         <div class="cite-text">${esc(c.text.replace(/\*\*/g, ''))}</div>
-       </article>`).join('');
+    + evidence.map(citeCardHtml).join('');
+  bindFullButtons();
 }
 function highlightCite(n) {
   document.querySelectorAll('.cite-card').forEach(c => c.classList.remove('hl'));
@@ -392,16 +568,22 @@ function highlightCite(n) {
   }
 }
 
-/* 回答渲染：结论/依据/下一步分段，引用编号可点 */
-function answerHtml(text) {
-  const linked = esc(text).replace(/\[(\d+)\]/g,
-    '<button type="button" class="cite-ref" data-cite="$1">$1</button>');
-  const parts = linked.split(/\n(?=结论|依据|下一步)/);
-  if (parts.length < 2) return `<div class="verdict"><p>${linked}</p></div>`;
+/* 回答渲染：结论/依据/下一步分段，正文走 Markdown 渲染，引用编号可点 */
+function linkCiteRefs(html) {
+  return html.split(/(<[^>]+>)/g)
+    .map(part => part.startsWith('<') ? part
+      : part.replace(/\[(\d+)\]/g,
+          '<button type="button" class="cite-ref" data-cite="$1">$1</button>'))
+    .join('');
+}
+function answerHtml(text, question) {
+  const parts = String(text).split(/\n(?=(?:#{1,3}\s*)?(?:\*\*)?(?:结论|依据|下一步)(?:\*\*)?[：:])/);
+  if (parts.length < 2)
+    return `<div class="verdict md">${linkCiteRefs(renderMd(text, question))}</div>`;
   return '<div class="verdict">' + parts.map(part => {
-    const m = part.match(/^(结论|依据|下一步)[：:]?\s*/);
-    if (!m) return `<div class="sec"><p>${part}</p></div>`;
-    return `<div class="sec"><div class="sec-label">${m[1]}</div><p>${part.slice(m[0].length)}</p></div>`;
+    const m = part.match(/^(?:#{1,3}\s*)?(?:\*\*)?(结论|依据|下一步)(?:\*\*)?[：:]?\s*/);
+    if (!m) return `<div class="sec md">${linkCiteRefs(renderMd(part, question))}</div>`;
+    return `<div class="sec"><div class="sec-label">${m[1]}</div><div class="md">${linkCiteRefs(renderMd(part.slice(m[0].length), question))}</div></div>`;
   }).join('') + '</div>';
 }
 function confHtml(confidence, note) {
@@ -424,18 +606,19 @@ async function handleAsk(question) {
 
   if (d.handoff) {
     box.innerHTML = `<div class="handoff-box"><span class="tag">已转人工</span>
-      <p>${esc(d.handoff.reason)}</p></div>
+      <div class="md">${renderMd(d.handoff.reason)}</div></div>
       <div class="meta">命中转人工规则，没调用模型。接管单在右边，人工接手不用从头查。</div>`;
-    renderPackage(d.handoff.package, d.citations);
+    renderPackage(d.handoff.package, d.citations, question);
     return;
   }
   if (d.behavior === 'clarify_or_handoff') {
-    box.innerHTML = `<div class="clarify-box"><p>${esc(d.answer)}</p>
+    box.innerHTML = `<div class="clarify-box"><div class="md">${renderMd(d.answer, question)}</div>
       <div class="clarify-btns">
         <button class="btn btn-primary" type="button" id="clarifyInApp">站内通知</button>
         <button class="btn" type="button" id="clarifySms">短信通知</button>
       </div></div>` + confHtml(d.confidence, '两个渠道口径不同，先确认再答');
-    renderEvidence(d.citations);
+    renderEvidence(d.citations, '引用摘录', question);
+    bindCiteRefs();
     $('clarifyInApp').addEventListener('click', () => {
       $('question').value = '站内通知发送失败最多可以重发几次？';
       handleAsk($('question').value);
@@ -447,27 +630,27 @@ async function handleAsk(question) {
     return;
   }
 
-  renderEvidence(d.citations);
+  renderEvidence(d.citations, '引用摘录', question);
   const cfg = loadApiSettings();
   if (!apiConfigured(cfg)) {
-    box.innerHTML = answerHtml(d.answer)
+    box.innerHTML = answerHtml(d.answer, question)
       + confHtml(d.confidence, '本地摘录回答，没接模型（点右上「模型设置」可接自己的）');
     bindCiteRefs();
     return;
   }
-  box.innerHTML = answerHtml(d.answer)
+  box.innerHTML = answerHtml(d.answer, question)
     + `<div class="warn-note">已通过本地判定，正在直连模型 ${esc(cfg.model)} 生成…</div>`
     + confHtml(d.confidence, '本地判定通过');
   bindCiteRefs();
   try {
     const text = await callModel(question, d.citations, cfg);
-    box.innerHTML = answerHtml(text)
+    box.innerHTML = answerHtml(text, question)
       + confHtml(d.confidence, `模型 ${cfg.model} 生成，只依据右边引用`);
   } catch (e) {
     const msg = e.noCitation
       ? '模型回答没标引用编号，按规矩扔掉了，上面是本地摘录。'
       : friendlyApiError(e, e.status || 0);
-    box.innerHTML = answerHtml(d.answer) + `<div class="warn-note">${esc(msg)}</div>`
+    box.innerHTML = answerHtml(d.answer, question) + `<div class="warn-note">${esc(msg)}</div>`
       + confHtml(d.confidence, '本地摘录回答');
   }
   bindCiteRefs();

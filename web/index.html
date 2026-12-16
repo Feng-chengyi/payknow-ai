@@ -57,7 +57,7 @@
         <button type="button" role="tab" id="tabAsk" class="seg active" aria-selected="true">问答</button>
         <button type="button" role="tab" id="tabEval" class="seg" aria-selected="false">评测</button>
       </div>
-      <span class="head-hint" id="headHint">引用原文在右边，直接对</span>
+      <span class="head-hint" id="headHint">引用摘录在右边，点编号定位</span>
     </div>
 
     <div id="askView" class="view">
@@ -86,7 +86,7 @@
   <!-- 右栏：证据 -->
   <aside class="panel panel-evidence" aria-label="引用证据">
     <div class="panel-head">
-      <h2 id="evidenceTitle">引用原文</h2>
+      <h2 id="evidenceTitle">引用摘录</h2>
       <span class="head-hint" id="evidenceHint">点回答里的编号能定位</span>
     </div>
     <div id="evidence" class="evidence"></div>
@@ -140,11 +140,23 @@
     </div>
     <div class="about-body">
       <p>我在银行支付系统实习时发现，运营查制度是个很磨人的活：退票怎么处置、通知没到先查什么、新规生效没有，答案散在制度文档、工单和老同事的经验里，查到了也不敢全信。</p>
-      <p>PayKnow AI 是我针对这个问题做的演示。流程就四步：文档按条款切分入库 → 本地 TF-IDF 检索 → 置信判定（相关度太低、未知代码、敏感请求、渠道没确认，先分流）→ 答得出的给引用原文，答不出的转人工并打包接管单。</p>
+      <p>PayKnow AI 是我针对这个问题做的演示。流程就四步：文档按条款切分入库 → 本地 TF-IDF 检索 → 置信判定（相关度太低、未知代码、敏感请求、渠道没确认，先分流）→ 答得出的给引用摘录，答不出的转人工并打包接管单。</p>
       <p>置信度是规则算出来的，不是模型自评。接了模型也只能依据检索片段说话，没标引用编号的回答直接弃用。</p>
       <p>说明一下：示例文档和评测题都是我虚构的，这个演示还没进过生产环境，评测满分也只说明这套流程在示例上跑得通。向量检索、PDF 解析、查真实业务状态的工具调用还没做，排在后面。</p>
       <p>代码和设计文档都在 <a href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">GitHub</a>。</p>
     </div>
+  </div>
+</div>
+
+<!-- 完整条款弹窗 -->
+<div class="modal-backdrop" id="clauseModal" hidden>
+  <div class="modal modal-clause" role="dialog" aria-modal="true" aria-labelledby="clauseTitle">
+    <div class="modal-head">
+      <h2 id="clauseTitle">完整条款</h2>
+      <button class="icon-btn" id="clauseClose" type="button" aria-label="关闭完整条款">✕</button>
+    </div>
+    <p class="clause-path" id="clausePath"></p>
+    <div class="clause-body md" id="clauseBody"></div>
   </div>
 </div>
 

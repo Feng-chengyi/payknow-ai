@@ -154,3 +154,33 @@ button{font:inherit;cursor:pointer}
   .eval-result th:nth-child(5),.eval-result td:nth-child(5),
   .eval-result th:nth-child(6),.eval-result td:nth-child(6){display:none}
 }
+
+/* 三栏独立滚动：页面壳不滚，每一栏内部自己滚 */
+.panel-docs,.answer,.evidence,.eval-result,.modal{
+  overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#d8cdb8 transparent;
+}
+.panel-docs::-webkit-scrollbar,.answer::-webkit-scrollbar,.evidence::-webkit-scrollbar,
+.eval-result::-webkit-scrollbar,.modal::-webkit-scrollbar{width:8px}
+.panel-docs::-webkit-scrollbar-thumb,.answer::-webkit-scrollbar-thumb,.evidence::-webkit-scrollbar-thumb,
+.eval-result::-webkit-scrollbar-thumb,.modal::-webkit-scrollbar-thumb{background:#d8cdb8;border-radius:4px}
+.panel-docs::-webkit-scrollbar-thumb:hover,.answer::-webkit-scrollbar-thumb:hover,.evidence::-webkit-scrollbar-thumb:hover,
+.eval-result::-webkit-scrollbar-thumb:hover,.modal::-webkit-scrollbar-thumb:hover{background:#c2b294}
+.panel-docs::-webkit-scrollbar-track,.answer::-webkit-scrollbar-track,.evidence::-webkit-scrollbar-track,
+.eval-result::-webkit-scrollbar-track,.modal::-webkit-scrollbar-track{background:transparent}
+/* 左栏：标题吸顶、自述吸底，中间文档与示例问题滚动 */
+.panel-docs{padding-right:10px}
+.panel-docs .panel-head{position:sticky;top:-14px;background:var(--panel);padding-top:14px;z-index:2}
+.panel-docs>*{flex:0 0 auto}
+.side-foot{position:sticky;bottom:-14px;background:var(--panel);padding-bottom:14px}
+/* 中栏：分段控件与提问框在栏外固定，回答正文滚动，置信度吸底 */
+.answer{padding-right:8px}
+.answer>*{flex:0 0 auto}
+.answer .meta{position:sticky;bottom:0;background:var(--panel);padding-bottom:2px;z-index:1}
+.eval-result{padding-right:8px}
+.eval-result>*{flex:0 0 auto}
+.eval-summary{position:sticky;top:0;background:var(--panel);z-index:1}
+/* 右栏：标题在栏外固定，引用卡片列表滚动，原文完整显示不截断 */
+.evidence{padding-right:8px}
+.evidence>*{flex:0 0 auto}
+.cite-text{display:block;-webkit-line-clamp:none;overflow:visible}

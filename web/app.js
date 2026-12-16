@@ -586,7 +586,8 @@ function answerHtml(text, question) {
   return '<div class="verdict">' + parts.map(part => {
     const m = part.match(/^(?:#{1,3}\s*)?(?:\*\*)?(结论|依据|下一步)(?:\*\*)?[：:]?\s*/);
     if (!m) return `<div class="sec md">${linkCiteRefs(renderMd(part, question))}</div>`;
-    return `<div class="sec"><div class="sec-label">${m[1]}</div><div class="md">${linkCiteRefs(renderMd(part.slice(m[0].length), question))}</div></div>`;
+    const hl = m[1] === '结论' ? question : null;
+    return `<div class="sec"><div class="sec-label">${m[1]}</div><div class="md">${linkCiteRefs(renderMd(part.slice(m[0].length), hl))}</div></div>`;
   }).join('') + '</div>';
 }
 function confHtml(confidence, note) {

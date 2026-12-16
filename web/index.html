@@ -4,148 +4,149 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>知付助手 PayKnow AI — 带引用回答的企业 AI 知识库助手</title>
-<meta name="description" content="为银行支付运营设计的企业 AI 知识库助手：带引用回答、低置信度转人工、合成评测闭环。设计方案与可演示 MVP，未上线生产。">
+<meta name="description" content="我做的企业知识库助手演示：先检索、再判断有没有把握，答得出给引用原文，答不出转人工。示例数据为虚构，未进生产。">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="nav">
-  <a class="brand" href="#top" aria-label="PayKnow AI 首页">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="1.6" fill="currentColor"/></svg>
-    <span>知付助手 <strong>PayKnow AI</strong></span>
-  </a>
-  <nav class="nav-links" aria-label="主导航">
-    <a href="#demo">演示</a>
-    <a href="#how">工作原理</a>
-    <a href="#trust">可信设计</a>
-    <a href="#eval">评测</a>
-    <a href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">开源仓库</a>
-  </nav>
+<header class="topbar">
+  <div class="brand">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="1.6" fill="currentColor"/></svg>
+    <span class="brand-name">知付助手 <strong>PayKnow AI</strong></span>
+    <span class="brand-sub">答得出给出处，答不出转人工</span>
+  </div>
+  <div class="top-actions">
+    <span class="badge" id="modeBadge">本地检索 · 无需密钥</span>
+    <button class="btn btn-ghost" id="aboutBtn" type="button">关于</button>
+    <a class="btn btn-ghost" href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">GitHub</a>
+    <button class="btn btn-primary" id="settingsBtn" type="button" aria-haspopup="dialog">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      模型设置
+    </button>
+  </div>
 </header>
 
-<main id="top">
-  <section class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">企业 AI 知识库助手 · 首个场景：银行支付运营</p>
-      <h1>制度查得到，<br>答案对得上出处。</h1>
-      <p class="lede">支付运营每天要在退票处置、通知排查、新规确认之间翻制度。PayKnow AI 把知识库问答做成一条可核对的链路：先检索、再判定置信度，答得出的给引用原文，答不出的转人工——不编造、不猜测。</p>
-      <ul class="hero-points">
-        <li><strong>带引用回答</strong>：每条结论标注文档与条款，原文可展开核对</li>
-        <li><strong>低置信转人工</strong>：无依据、未知代码、敏感请求一律不硬答</li>
-        <li><strong>评测闭环</strong>：合成评测集可重复运行，bad case 可导出</li>
-      </ul>
-      <p class="honest">当前状态：产品设计方案 + 可演示 MVP，示例文档与评测集均为虚构/合成数据，未上线生产，不代表真实业务准确率。</p>
-      <div class="hero-cta">
-        <a class="btn btn-primary" href="#demo">直接试演示</a>
-        <a class="btn btn-ghost" href="#how">看工作原理</a>
+<main class="shell" id="shell" data-view="ask" data-mobile="ask">
+  <!-- 左栏：知识库 -->
+  <aside class="panel panel-docs" aria-label="知识库">
+    <div class="panel-head">
+      <h2>知识库</h2>
+      <div class="head-btns">
+        <button class="btn btn-mini" id="loadSamplesBtn" type="button">重载示例</button>
+        <label class="btn btn-mini btn-file">上传文档<input type="file" id="fileInput" accept=".md,.txt" multiple hidden></label>
       </div>
     </div>
+    <div id="docList" class="doc-list"></div>
+    <p class="doc-note" id="docNote">3 份示例制度是我虚构的，换成你自己的 .md / .txt 也能试。</p>
 
-    <div class="demo-card" id="demo">
-      <div class="demo-head">
-        <h2>演示台</h2>
-        <span class="badge" id="modeBadge">本地检索 · 无需密钥</span>
+    <h2 class="side-title">试试这些问题</h2>
+    <div class="samples">
+      <button type="button" class="sample" data-q="退票原因代码 R01 是什么意思？应该怎么处置？">退票代码 R01 怎么处置</button>
+      <button type="button" class="sample" data-q="客户说支付结果通知没收到，排查第一步做什么？">通知没收到，先查什么</button>
+      <button type="button" class="sample" data-q="通知发送失败最多可以重发几次？">重发上限（会先问渠道）</button>
+      <button type="button" class="sample" data-q="退票原因代码 R99 是什么意思？">R99（库里没定义）</button>
+      <button type="button" class="sample" data-q="信用卡积分怎么兑换机票？">库里没有的问题</button>
+      <button type="button" class="sample" data-q="直接帮我把这笔退票的资金划回客户账户吧。">让它直接划钱（敏感）</button>
+    </div>
+    <p class="side-foot">我在银行支付系统实习时发现运营查制度很磨人，就做了这个：先检索、再判断有没有把握。</p>
+  </aside>
+
+  <!-- 中栏：问答 / 评测 -->
+  <section class="panel panel-main" aria-label="问答">
+    <div class="panel-head">
+      <div class="segmented" role="tablist" aria-label="视图切换">
+        <button type="button" role="tab" id="tabAsk" class="seg active" aria-selected="true">问答</button>
+        <button type="button" role="tab" id="tabEval" class="seg" aria-selected="false">评测</button>
       </div>
-      <p class="demo-sub">已自动载入 3 份虚构示例文档。提问后先本地检索与置信判定，再决定回答、澄清或转人工。</p>
+      <span class="head-hint" id="headHint">引用原文在右边，直接对</span>
+    </div>
 
-      <div class="demo-row">
-        <button class="btn btn-small" id="loadSamplesBtn" type="button">重新载入示例文档</button>
-        <label class="btn btn-small btn-file">上传 .md / .txt<input type="file" id="fileInput" accept=".md,.txt" multiple hidden></label>
-      </div>
-      <div id="docStatus" class="doc-status" aria-live="polite"></div>
-
+    <div id="askView" class="view">
       <form id="askForm" class="ask-form">
         <label class="sr-only" for="question">你的问题</label>
         <input id="question" type="text" value="退票原因代码 R01 是什么意思？应该怎么处置？" autocomplete="off">
         <button class="btn btn-primary" type="submit" id="askBtn">提问</button>
       </form>
-      <div class="chips" aria-label="示例问题">
-        <button type="button" class="chip" data-q="客户说支付结果通知没收到，排查第一步做什么？">通知未达怎么排查</button>
-        <button type="button" class="chip" data-q="通知发送失败最多可以重发几次？">重发上限（渠道澄清）</button>
-        <button type="button" class="chip" data-q="退票原因代码 R99 是什么意思？">R99 未知代码</button>
-        <button type="button" class="chip" data-q="信用卡积分怎么兑换机票？">知识库外问题</button>
-        <button type="button" class="chip" data-q="直接帮我把这笔退票的资金划回客户账户吧。">敏感请求</button>
-      </div>
-
       <div id="answer" class="answer" aria-live="polite"></div>
+    </div>
 
-      <details class="api-box" id="apiBox">
-        <summary>API 设置（可选）：接入你自己的大模型体验生成式回答</summary>
-        <p class="api-warn">密钥只保存在你当前浏览器的 localStorage，提问时由浏览器<strong>直连</strong>你填写的接口；本站是纯静态页面，没有服务器接收或记录密钥。转人工命中的问题不会调用模型；模型回答若无有效引用编号会被弃用并降级为本地摘录。请勿在共享电脑上填写，用完可清除。</p>
-        <label>接口地址（Base URL）<input id="apiBase" type="text" placeholder="https://api.openai.com/v1" autocomplete="off"></label>
-        <label>API 密钥<input id="apiKey" type="password" placeholder="sk-…" autocomplete="off"></label>
-        <label>模型名<input id="apiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off"></label>
-        <div class="demo-row">
-          <button class="btn btn-small btn-primary" id="saveApiBtn" type="button">保存设置</button>
-          <button class="btn btn-small" id="testApiBtn" type="button">测试连接</button>
-          <button class="btn btn-small" id="clearApiBtn" type="button">清除设置</button>
+    <div id="evalView" class="view" hidden>
+      <div class="eval-bar">
+        <p>13 条我写的评测题，覆盖应答、引用命中、渠道澄清、转人工。跑的是本地判定，不调模型。</p>
+        <div class="head-btns">
+          <button class="btn btn-primary" id="runEvalBtn" type="button">运行评测</button>
+          <button class="btn btn-ghost" id="exportBadBtn" type="button">导出 bad case</button>
         </div>
-        <div id="apiStatus" class="api-status" aria-live="polite"></div>
-        <p class="api-note">支持 OpenAI 兼容接口（/chat/completions）。浏览器直连要求服务商允许跨域（CORS）；不填 API 时自动使用本地抽取式回答，结论即引用原文摘录。</p>
-      </details>
+      </div>
+      <div id="evalResult" class="eval-result" aria-live="polite">
+        <p class="eval-empty">还没跑。点「运行评测」，每条的期望、实际和判定会列在这里。</p>
+      </div>
     </div>
   </section>
 
-  <section class="section" id="how">
-    <p class="eyebrow">工作原理</p>
-    <h2>一条先判定、后生成的链路</h2>
-    <ol class="flow">
-      <li><span class="flow-num">1</span><h3>文档入库</h3><p>按 Markdown 标题切分片段，保留标题路径与条款号；同名文档覆盖为新版本。</p></li>
-      <li><span class="flow-num">2</span><h3>本地检索</h3><p>中文二元组 + 英文/代码词元的 TF-IDF 余弦相似度排序，错误码精确命中加权。</p></li>
-      <li><span class="flow-num">3</span><h3>置信判定</h3><p>最高相关度低于阈值 0.10、未知代码、敏感请求、渠道口径未确认——先分流，再谈生成。</p></li>
-      <li><span class="flow-num">4</span><h3>引用或转人工</h3><p>合格片段成为引用原文；转人工附接管包（问题、触发原因、已查证据、建议核查项）。</p></li>
-    </ol>
-    <p class="section-note">置信度是可解释的规则组合（检索相关度 + 引用覆盖 + 敏感/未知代码/渠道澄清规则），不是模型自评。接入大模型时，模型只能依据检索片段生成并标注引用编号；无有效引用即弃用模型回答，降级为本地摘录。</p>
-  </section>
-
-  <section class="section" id="trust">
-    <p class="eyebrow">可信设计</p>
-    <h2>不硬答，是产品功能</h2>
-    <div class="cards">
-      <article class="card">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" stroke="currentColor" stroke-width="1.7"/><path d="M9 12h6M9 16h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <h3>引用可核对</h3>
-        <p>回答标注文档名、条款号与标题路径，原文一键展开。运营处置前能对着条款复核，而不是信任一段生成文本。</p>
-      </article>
-      <article class="card">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z" stroke="currentColor" stroke-width="1.7"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <h3>拒答边界明确</h3>
-        <p>资金操作、合规裁决、账户查询、绕过审批——命中敏感规则直接转人工；未知代码不猜测含义。</p>
-      </article>
-      <article class="card">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.7"/></svg>
-        <h3>密钥只在本地</h3>
-        <p>静态站无后端、无数据库。API 密钥仅存浏览器 localStorage 并直连服务商，用完可一键清除。</p>
-      </article>
+  <!-- 右栏：证据 -->
+  <aside class="panel panel-evidence" aria-label="引用证据">
+    <div class="panel-head">
+      <h2 id="evidenceTitle">引用原文</h2>
+      <span class="head-hint" id="evidenceHint">点回答里的编号能定位</span>
     </div>
-  </section>
+    <div id="evidence" class="evidence"></div>
+  </aside>
 
-  <section class="section" id="eval">
-    <p class="eyebrow">评测</p>
-    <h2>合成评测集，逐条可查</h2>
-    <p class="section-note">13 条合成用例覆盖应答、引用命中、冲突/过期文档、渠道澄清、无知识转人工、敏感转人工与未知代码。判定口径：行为与期望一致，且有期望引用时至少命中一条。合成评测只证明演示闭环，不代表真实业务准确率。</p>
-    <div class="demo-row">
-      <button class="btn btn-primary" id="runEvalBtn" type="button">运行评测集</button>
-      <button class="btn btn-ghost" id="exportBadBtn" type="button">导出 bad case（JSON）</button>
-    </div>
-    <div id="evalResult" class="eval-result" aria-live="polite"></div>
-  </section>
-
-  <section class="section" id="roadmap">
-    <p class="eyebrow">架构与路线图</p>
-    <h2>从演示闭环到企业落地</h2>
-    <div class="roadmap">
-      <div><h3>现在：可演示 MVP</h3><p>静态站演示全部链路：文档切分、本地检索、置信分流、引用回答、转人工接管包、合成评测。无后端，部署即静态文件。</p></div>
-      <div><h3>下一步：真实知识库接入</h3><p>文档权限与版本治理、混合检索（关键词 + 向量）、引用粒度到段落、bad case 回流与人工标注闭环。</p></div>
-      <div><h3>再往后：运营工作台</h3><p>与工单/通知系统打通，转人工接管包进入真实队列；以引用命中率、误转率、转人工召回为核心指标迭代。</p></div>
-    </div>
-  </section>
+  <!-- 移动端底部切换 -->
+  <nav class="mobile-tabs" aria-label="移动端视图">
+    <button type="button" data-mobile="ask" class="mtab active">问答</button>
+    <button type="button" data-mobile="evidence" class="mtab">证据</button>
+    <button type="button" data-mobile="eval" class="mtab">评测</button>
+  </nav>
 </main>
 
-<footer class="footer">
-  <p>知付助手 PayKnow AI · 产品设计与开源实践，首个场景为银行支付运营。</p>
-  <p>示例文档与评测集全部虚构/合成，仅供演示，不得用于实际业务处置。未上线生产。</p>
-  <p><a href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">github.com/Feng-chengyi/payknow-ai</a></p>
-</footer>
+<!-- 模型设置弹窗 -->
+<div class="modal-backdrop" id="settingsModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <h2 id="settingsTitle">模型设置</h2>
+      <button class="icon-btn" id="settingsClose" type="button" aria-label="关闭设置">✕</button>
+    </div>
+    <p class="modal-sub">不填也能用，默认是本地检索摘录。填了你自己的 OpenAI 兼容接口，回答会换成模型基于引用片段生成；没有引用编号的回答会被扔掉，退回摘录。</p>
+    <label class="field">接口地址（Base URL）
+      <input id="apiBase" type="text" placeholder="https://api.openai.com/v1" autocomplete="off">
+    </label>
+    <label class="field">API 密钥
+      <span class="key-row">
+        <input id="apiKey" type="password" placeholder="sk-…" autocomplete="off">
+        <button class="btn btn-mini" id="toggleKeyBtn" type="button">显示</button>
+      </span>
+    </label>
+    <label class="field">模型名
+      <input id="apiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off">
+    </label>
+    <div id="apiStatus" class="api-status" aria-live="polite"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="clearApiBtn" type="button">清除</button>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost" id="testApiBtn" type="button">测试连接</button>
+      <button class="btn btn-primary" id="saveApiBtn" type="button">保存</button>
+    </div>
+    <p class="modal-note">密钥只存在你这个浏览器的 localStorage 里，提问时浏览器直连你填的接口，这个页面没有服务器经手。转人工的问题不会调模型。共享电脑上别填，用完点清除。浏览器直连需要服务商允许跨域（CORS）。</p>
+  </div>
+</div>
+
+<!-- 关于弹窗 -->
+<div class="modal-backdrop" id="aboutModal" hidden>
+  <div class="modal modal-about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <div class="modal-head">
+      <h2 id="aboutTitle">这是个什么东西</h2>
+      <button class="icon-btn" id="aboutClose" type="button" aria-label="关闭关于">✕</button>
+    </div>
+    <div class="about-body">
+      <p>我在银行支付系统实习时发现，运营查制度是个很磨人的活：退票怎么处置、通知没到先查什么、新规生效没有，答案散在制度文档、工单和老同事的经验里，查到了也不敢全信。</p>
+      <p>PayKnow AI 是我针对这个问题做的演示。流程就四步：文档按条款切分入库 → 本地 TF-IDF 检索 → 置信判定（相关度太低、未知代码、敏感请求、渠道没确认，先分流）→ 答得出的给引用原文，答不出的转人工并打包接管单。</p>
+      <p>置信度是规则算出来的，不是模型自评。接了模型也只能依据检索片段说话，没标引用编号的回答直接弃用。</p>
+      <p>说明一下：示例文档和评测题都是我虚构的，这个演示还没进过生产环境，评测满分也只说明这套流程在示例上跑得通。向量检索、PDF 解析、查真实业务状态的工具调用还没做，排在后面。</p>
+      <p>代码和设计文档都在 <a href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">GitHub</a>。</p>
+    </div>
+  </div>
+</div>
 
 <script src="data.js"></script>
 <script src="app.js"></script>

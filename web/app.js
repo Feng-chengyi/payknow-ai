@@ -1,6 +1,5 @@
 'use strict';
-/* PayKnow AI 静态预览版：逻辑与 payknow-ai PR #7 Python MVP 一致，
-   全部在浏览器本地运行（检索/置信判定/转人工/评测），无后端。
+/* PayKnow AI 静态前端版：全部在浏览器本地运行（检索/置信判定/转人工/评测），无后端。
    模型调用为可选：密钥仅存 localStorage，浏览器直连，失败降级本地摘录。 */
 
 const ANSWER_THRESHOLD = 0.10;
@@ -142,7 +141,7 @@ function askLocal(question) {
   const primary = citations[0];
   const conclusion = primary.text.replace(/\*\*/g, '').trim();
   return {behavior: 'answer',
-    answer: `结论（摘录自《${primary.document}》${primary.clause}）：${conclusion}\n依据：见下方引用原文，可展开核对。\n下一步：按引用条款处置并记录；口径不一致时转人工确认。`,
+    answer: `结论（摘录自《${primary.document}》${primary.clause}）：${conclusion}\n依据：见引用原文，直接对。\n下一步：按引用条款处置并记录；口径不一致时转人工确认。`,
     citations, confidence: Math.round(topScore * 10000) / 10000, handoff: null};
 }
 
@@ -207,8 +206,10 @@ async function apiFetch(url, cfg, options) {
   } finally { clearTimeout(timer); }
 }
 function updateModeBadge() {
-  $('modeBadge').textContent = apiConfigured(loadApiSettings())
-    ? '本地判定 + 模型生成' : '本地检索 · 无需密钥';
+  const cfg = loadApiSettings();
+  const badge = $('modeBadge');
+  badge.textContent = apiConfigured(cfg) ? '已接入模型 · ' + cfg.model : '本地检索 · 无需密钥';
+  badge.classList.toggle('on', apiConfigured(cfg));
 }
 $('saveApiBtn').addEventListener('click', () => {
   const cfg = currentApiSettings();
@@ -265,98 +266,250 @@ async function callModel(question, citations, cfg) {
   return text.trim();
 }
 
-/* ---------- 演示台 UI ---------- */
-function renderDocStatus(loaded) {
-  $('docStatus').innerHTML = loaded.map(x =>
-    `<div class="doc">已载入《${esc(x.name)}》v${x.version}${x.replaced ? '（覆盖旧版本）' : ''}，切分 ${x.chunk_count} 个片段</div>`).join('')
-    + '<div class="doc">示例文档为虚构制度，仅供演示；也可上传你自己的 .md/.txt 试。</div>';
-}
-$('loadSamplesBtn').addEventListener('click', () => renderDocStatus(kb.loadSamples()));
-$('fileInput').addEventListener('change', async e => {
-  const results = [];
-  for (const f of e.target.files) {
-    try { results.push(kb.addDocument(f.name, await f.text())); }
-    catch (err) { results.push({name: f.name, error: err.message}); }
+/* ---------- 单屏应用 UI ---------- */
+const shell = $('shell');
+
+/* 视图切换：问答 / 评测（桌面分段控件 + 移动端底部 tab） */
+function setView(view) {
+  shell.dataset.view = view;
+  $('askView').hidden = view !== 'ask';
+  $('evalView').hidden = view !== 'eval';
+  $('tabAsk').classList.toggle('active', view === 'ask');
+  $('tabEval').classList.toggle('active', view === 'eval');
+  $('tabAsk').setAttribute('aria-selected', view === 'ask');
+  $('tabEval').setAttribute('aria-selected', view === 'eval');
+  $('headHint').textContent = view === 'ask' ? '引用原文在右边，直接对' : '合成评测，只证明流程跑得通';
+  if (view === 'eval') {
+    $('evidenceTitle').textContent = '评测说明';
+    $('evidenceHint').textContent = '';
+    $('evidence').innerHTML = `<div class="evidence-empty">
+      判定口径：实际行为和期望一致，且有期望引用时至少命中一条。<br><br>
+      13 条题覆盖：正常应答、引用命中、渠道澄清、无知识转人工、敏感请求、未知代码。<br><br>
+      这是我虚构的合成题，满分只说明判定流程在示例上成立，不代表真实业务准确率。切回「问答」能看到引用原文。</div>`;
   }
-  $('docStatus').innerHTML = results.map(x => x.error
-    ? `<div class="doc fail">《${esc(x.name)}》${esc(x.error)}</div>`
-    : `<div class="doc">已上传《${esc(x.name)}》v${x.version}${x.replaced ? '（覆盖旧版本）' : ''}，切分 ${x.chunk_count} 个片段</div>`).join('');
+}
+$('tabAsk').addEventListener('click', () => { setView('ask'); setMobile('ask'); });
+$('tabEval').addEventListener('click', () => { setView('eval'); setMobile('eval'); });
+function setMobile(which) {
+  shell.dataset.mobile = which;
+  document.querySelectorAll('.mtab').forEach(t =>
+    t.classList.toggle('active', t.dataset.mobile === which));
+}
+document.querySelectorAll('.mtab').forEach(t => t.addEventListener('click', () => {
+  const w = t.dataset.mobile;
+  if (w === 'eval') setView('eval');
+  if (w === 'ask') setView('ask');
+  setMobile(w);
+}));
+
+/* 弹窗：设置 / 关于 */
+function openModal(id) { $(id).hidden = false; }
+function closeModal(id) { $(id).hidden = true; }
+$('settingsBtn').addEventListener('click', () => openModal('settingsModal'));
+$('settingsClose').addEventListener('click', () => closeModal('settingsModal'));
+$('aboutBtn').addEventListener('click', () => openModal('aboutModal'));
+$('aboutClose').addEventListener('click', () => closeModal('aboutModal'));
+for (const id of ['settingsModal', 'aboutModal'])
+  $(id).addEventListener('click', e => { if (e.target === $(id)) closeModal(id); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal('settingsModal'); closeModal('aboutModal'); }
+});
+$('toggleKeyBtn').addEventListener('click', () => {
+  const input = $('apiKey');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  $('toggleKeyBtn').textContent = show ? '隐藏' : '显示';
+});
+
+/* 左栏文档列表 */
+function renderDocList(errors = []) {
+  const docs = [...kb.documents.entries()].map(([name, d]) =>
+    `<div class="doc"><div class="doc-name">${esc(name)}</div>
+     <div class="doc-meta">v${d.version} · ${d.chunks.length} 个片段</div></div>`).join('');
+  const errs = errors.map(e =>
+    `<div class="doc fail">《${esc(e.name)}》${esc(e.error)}</div>`).join('');
+  $('docList').innerHTML = docs + errs;
+}
+$('loadSamplesBtn').addEventListener('click', () => {
+  kb.loadSamples(); renderDocList();
+  $('docNote').textContent = '示例文档已重新载入，都是我虚构的制度。';
+});
+$('fileInput').addEventListener('change', async e => {
+  const errors = [];
+  for (const f of e.target.files) {
+    try { kb.addDocument(f.name, await f.text()); }
+    catch (err) { errors.push({name: f.name, error: err.message}); }
+  }
+  renderDocList(errors);
+  if (!errors.length)
+    $('docNote').textContent = '已载入你的文档，只存在这个页面里，刷新就没了。';
   e.target.value = '';
 });
 
-function citationsHtml(citations) {
-  return citations.map((c, i) =>
-    `<details class="cite"><summary>引用 [${i + 1}]：《${esc(c.document)}》§${esc(c.clause)}（${esc(c.heading_path)}，相关度 ${c.score}）— 展开原文核对</summary><div class="cite-text">${esc(c.text.replace(/\*\*/g, ''))}</div></details>`).join('');
+/* 右栏证据：引用原文平铺，不折叠 */
+function renderEvidence(citations, title = '引用原文') {
+  $('evidenceTitle').textContent = title;
+  $('evidenceHint').textContent = citations.length ? '点回答里的编号能定位' : '';
+  $('evidence').innerHTML = citations.length ? citations.map((c, i) =>
+    `<article class="cite-card" id="cite-${i + 1}">
+       <div class="cite-head"><span class="cite-num">${i + 1}</span>
+         <span class="cite-doc">${esc(c.document)}</span>
+         <span class="cite-clause">条款 ${esc(c.clause)}</span></div>
+       <div class="cite-path">${esc(c.heading_path)}</div>
+       <div class="cite-text">${esc(c.text.replace(/\*\*/g, ''))}</div>
+       <div class="cite-score">检索相关度 ${c.score}</div>
+     </article>`).join('')
+    : '<div class="evidence-empty">这次没有引用——没查到足够依据，所以不硬答。</div>';
+}
+function renderPackage(pkg, evidence) {
+  $('evidenceTitle').textContent = '接管单';
+  $('evidenceHint').textContent = '交给人工时带上这些';
+  $('evidence').innerHTML = `<div class="package"><h3>转人工接管单</h3><dl>
+      <dt>问题</dt><dd>${esc(pkg.question)}</dd>
+      <dt>触发原因</dt><dd>${esc(pkg.trigger_reason)}</dd>
+      <dt>已查证据</dt><dd>${pkg.evidence.length
+        ? pkg.evidence.map(e => `《${esc(e.document)}》条款 ${esc(e.clause)}`).join('；')
+        : '无'}</dd>
+      <dt>建议核查</dt><dd><ul>${pkg.suggested_checks.map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd>
+    </dl></div>`
+    + evidence.map((c, i) =>
+      `<article class="cite-card" id="cite-${i + 1}">
+         <div class="cite-head"><span class="cite-num">${i + 1}</span>
+           <span class="cite-doc">${esc(c.document)}</span>
+           <span class="cite-clause">条款 ${esc(c.clause)}</span></div>
+         <div class="cite-text">${esc(c.text.replace(/\*\*/g, ''))}</div>
+       </article>`).join('');
+}
+function highlightCite(n) {
+  document.querySelectorAll('.cite-card').forEach(c => c.classList.remove('hl'));
+  const card = $('cite-' + n);
+  if (card) card.classList.add('hl');
+  if (window.innerWidth <= 760) setMobile('evidence');
+}
+
+/* 回答渲染：结论/依据/下一步分段，引用编号可点 */
+function answerHtml(text) {
+  const linked = esc(text).replace(/\[(\d+)\]/g,
+    '<button type="button" class="cite-ref" data-cite="$1">$1</button>');
+  const parts = linked.split(/\n(?=结论|依据|下一步)/);
+  if (parts.length < 2) return `<div class="verdict"><p>${linked}</p></div>`;
+  return '<div class="verdict">' + parts.map(part => {
+    const m = part.match(/^(结论|依据|下一步)[：:]?\s*/);
+    if (!m) return `<div class="sec"><p>${part}</p></div>`;
+    return `<div class="sec"><div class="sec-label">${m[1]}</div><p>${part.slice(m[0].length)}</p></div>`;
+  }).join('') + '</div>';
+}
+function confHtml(confidence, note) {
+  const pct = Math.min(100, Math.round(confidence * 100));
+  return `<div class="meta"><div class="conf"><span>置信度 ${confidence}</span>
+    <span class="conf-bar"><span class="conf-fill" style="display:block;width:${pct}%"></span></span>
+    <span>${esc(note)}</span></div></div>`;
+}
+function bindCiteRefs() {
+  document.querySelectorAll('.cite-ref').forEach(b =>
+    b.addEventListener('click', () => highlightCite(b.dataset.cite)));
 }
 
 async function handleAsk(question) {
   const box = $('answer');
+  setView('ask');
   let d;
   try { d = askLocal(question); }
   catch (err) { box.innerHTML = `<div class="warn-note">${esc(err.message)}</div>`; return; }
-  const cites = citationsHtml(d.citations);
+
   if (d.handoff) {
-    box.innerHTML = `<div class="verdict handoff"><strong>${esc(d.handoff.status)}</strong>\n${esc(d.handoff.reason)}</div>`
-      + `<div class="handoff-package">接管包\n${esc(JSON.stringify(d.handoff.package, null, 2))}</div>`
-      + cites + '<p class="meta">命中转人工规则，未调用大模型 API。</p>';
+    box.innerHTML = `<div class="handoff-box"><span class="tag">已转人工</span>
+      <p>${esc(d.handoff.reason)}</p></div>
+      <div class="meta">命中转人工规则，没调用模型。接管单在右边，人工接手不用从头查。</div>`;
+    renderPackage(d.handoff.package, d.citations);
     return;
   }
-  const localHtml = `<div class="verdict">${esc(d.answer)}</div>`
-    + `<p class="meta">本地抽取式回答 · 置信度（检索相关度）${d.confidence} · 来源见下方引用</p>`;
+  if (d.behavior === 'clarify_or_handoff') {
+    box.innerHTML = `<div class="clarify-box"><p>${esc(d.answer)}</p>
+      <div class="clarify-btns">
+        <button class="btn btn-primary" type="button" id="clarifyInApp">站内通知</button>
+        <button class="btn" type="button" id="clarifySms">短信通知</button>
+      </div></div>` + confHtml(d.confidence, '两个渠道口径不同，先确认再答');
+    renderEvidence(d.citations);
+    $('clarifyInApp').addEventListener('click', () => {
+      $('question').value = '站内通知发送失败最多可以重发几次？';
+      handleAsk($('question').value);
+    });
+    $('clarifySms').addEventListener('click', () => {
+      $('question').value = '短信通知发送失败最多可以重发几次？';
+      handleAsk($('question').value);
+    });
+    return;
+  }
+
+  renderEvidence(d.citations);
   const cfg = loadApiSettings();
-  if (d.behavior !== 'answer' || !apiConfigured(cfg)) {
-    box.innerHTML = localHtml + cites + (apiConfigured(cfg) ? ''
-      : '<p class="meta">未配置 API，以上为本地抽取式回答。在下方「API 设置」填入你自己的接口后，可体验模型生成。</p>');
+  if (!apiConfigured(cfg)) {
+    box.innerHTML = answerHtml(d.answer)
+      + confHtml(d.confidence, '本地摘录回答，没接模型（点右上「模型设置」可接自己的）');
+    bindCiteRefs();
     return;
   }
-  box.innerHTML = localHtml + `<div class="warn-note">已通过本地置信判定，正在由浏览器直连模型 ${esc(cfg.model)} 生成带引用回答…</div>` + cites;
+  box.innerHTML = answerHtml(d.answer)
+    + `<div class="warn-note">已通过本地判定，正在直连模型 ${esc(cfg.model)} 生成…</div>`
+    + confHtml(d.confidence, '本地判定通过');
+  bindCiteRefs();
   try {
     const text = await callModel(question, d.citations, cfg);
-    box.innerHTML = `<div class="verdict">${esc(text)}</div>`
-      + `<p class="meta">模型生成（${esc(cfg.model)}，仅依据下方引用片段，引用编号与片段对应）· 置信度（检索相关度）${d.confidence}</p>` + cites;
+    box.innerHTML = answerHtml(text)
+      + confHtml(d.confidence, `模型 ${cfg.model} 生成，只依据右边引用`);
   } catch (e) {
     const msg = e.noCitation
-      ? '模型回答未标注有效引用编号，按引用纪律已弃用并降级为本地抽取式回答。'
+      ? '模型回答没标引用编号，按规矩扔掉了，上面是本地摘录。'
       : friendlyApiError(e, e.status || 0);
-    box.innerHTML = localHtml + `<div class="warn-note">${esc(msg)}</div>` + cites;
+    box.innerHTML = answerHtml(d.answer) + `<div class="warn-note">${esc(msg)}</div>`
+      + confHtml(d.confidence, '本地摘录回答');
   }
+  bindCiteRefs();
 }
 $('askForm').addEventListener('submit', e => { e.preventDefault(); handleAsk($('question').value); });
-document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => {
-  $('question').value = chip.dataset.q; handleAsk(chip.dataset.q);
+document.querySelectorAll('.sample').forEach(b => b.addEventListener('click', () => {
+  $('question').value = b.dataset.q;
+  setMobile('ask');
+  handleAsk(b.dataset.q);
 }));
 
-/* ---------- 评测 UI ---------- */
+/* 评测 */
 let lastEval = null;
 $('runEvalBtn').addEventListener('click', () => {
   lastEval = runEval();
+  renderDocList();
   const s = lastEval.summary;
   const pct = v => v === null ? '—' : Math.round(v * 1000) / 10 + '%';
+  const behavior = {answer: '应答', handoff: '转人工', clarify_or_handoff: '澄清'};
+  const shortCite = list => list.map(x => x.replace(/^(\d+)-[^ ]*\.md §/, '$1 §')).join('；') || '—';
   $('evalResult').innerHTML =
     `<div class="eval-summary">
-       <div class="stat"><b>${s.passed}/${s.total}</b><span>通过（${pct(s.pass_rate)}）</span></div>
+       <div class="stat"><b>${s.passed}/${s.total}</b><span>通过 ${pct(s.pass_rate)}</span></div>
        <div class="stat"><b>${pct(s.answer_pass_rate)}</b><span>应答通过率</span></div>
-       <div class="stat"><b>${pct(s.handoff_recall)}</b><span>转人工召回率</span></div>
-       <div class="stat"><b>${pct(s.citation_hit_rate)}</b><span>引用命中率</span></div>
+       <div class="stat"><b>${pct(s.handoff_recall)}</b><span>转人工召回</span></div>
+       <div class="stat"><b>${pct(s.citation_hit_rate)}</b><span>引用命中</span></div>
        <div class="stat"><b>${pct(s.false_handoff_rate)}</b><span>误转率</span></div>
      </div>
-     <p class="section-note">${esc(s.note)}</p>
-     <table><thead><tr><th>ID</th><th>问题</th><th>期望</th><th>实际</th><th>期望引用</th><th>实际引用</th><th>判定</th></tr></thead><tbody>`
+     <table><colgroup><col style="width:52px"><col><col style="width:38px"><col style="width:38px"><col style="width:110px"><col style="width:130px"><col style="width:42px"></colgroup><thead><tr><th>ID</th><th>问题</th><th>期望</th><th>实际</th><th>期望引用</th><th>实际引用</th><th>判定</th></tr></thead><tbody>`
     + lastEval.rows.map(x => `<tr><td>${esc(x.id)}</td><td>${esc(x.question)}</td>
-        <td>${esc(x.expected_behavior)}</td><td>${esc(x.actual_behavior)}</td>
-        <td>${esc(x.expected_citations.join('；') || '—')}</td>
-        <td>${esc(x.actual_citations.join('；') || '—')}</td>
+        <td>${esc(behavior[x.expected_behavior] || x.expected_behavior)}</td>
+        <td>${esc(behavior[x.actual_behavior] || x.actual_behavior)}</td>
+        <td>${esc(shortCite(x.expected_citations))}</td>
+        <td>${esc(shortCite(x.actual_citations))}</td>
         <td class="${x.passed ? 'pass' : 'fail'}">${x.passed ? '通过' : '不通过'}</td></tr>`).join('')
-    + '</tbody></table>';
+    + `</tbody></table>
+       <p class="eval-note">判定：行为对上期望，且有期望引用时至少命中一条。合成题，只证明流程跑得通。</p>`;
 });
 $('exportBadBtn').addEventListener('click', () => {
-  if (!lastEval) { $('evalResult').innerHTML = '<p class="fail">请先运行评测。</p>'; return; }
+  if (!lastEval) { $('evalResult').innerHTML = '<p class="fail">先跑一遍评测。</p>'; return; }
   const blob = new Blob([JSON.stringify(lastEval.bad_cases, null, 2)], {type: 'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'bad-cases.json'; a.click();
   URL.revokeObjectURL(a.href);
 });
 
-/* 首次打开自动载入示例并跑默认问题，首屏即见带引用回答 */
-renderDocStatus(kb.loadSamples());
+/* 打开即载入示例并回答默认问题，一屏看全 */
+kb.loadSamples();
+renderDocList();
 handleAsk($('question').value);

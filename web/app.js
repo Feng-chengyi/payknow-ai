@@ -383,8 +383,13 @@ function renderPackage(pkg, evidence) {
 function highlightCite(n) {
   document.querySelectorAll('.cite-card').forEach(c => c.classList.remove('hl'));
   const card = $('cite-' + n);
-  if (card) card.classList.add('hl');
   if (window.innerWidth <= 760) setMobile('evidence');
+  if (card) {
+    card.classList.add('hl');
+    /* 右栏内部滚动到对应卡片，页面本身不滚 */
+    requestAnimationFrame(() =>
+      card.scrollIntoView({behavior: 'smooth', block: 'nearest'}));
+  }
 }
 
 /* 回答渲染：结论/依据/下一步分段，引用编号可点 */

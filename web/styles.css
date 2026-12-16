@@ -41,7 +41,10 @@ button{font:inherit;cursor:pointer}
 .doc-list{display:flex;flex-direction:column;gap:8px}
 .doc{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--bg)}
 .doc-name{font-size:13.5px;font-weight:600;word-break:break-all}
-.doc-meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.doc-meta{color:var(--muted);font-size:12.5px;margin-top:2px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.doc-del{border:0;background:transparent;color:var(--muted);font-size:12px;padding:2px 4px;border-radius:6px;flex:0 0 auto}
+.doc-del:hover{color:var(--bad);background:#fdf1f0}
+.btn:disabled{opacity:.55;cursor:wait}
 .doc.fail{border-color:#f0c6c2;color:var(--bad);font-size:13px}
 .doc-note{color:var(--muted);font-size:12.5px;margin:9px 0 0}
 .samples{display:flex;flex-direction:column;gap:6px}
@@ -139,11 +142,15 @@ button{font:inherit;cursor:pointer}
   .conf{flex-wrap:wrap}
   .conf span:last-child{flex:1 1 100%}
   .shell{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:10px;gap:10px}
-  .panel-docs{display:none}
-  .panel-main,.panel-evidence{grid-row:1;grid-column:1}
+  .panel-docs,.panel-main,.panel-evidence{grid-row:1;grid-column:1}
+  .shell[data-mobile="ask"] .panel-docs,
   .shell[data-mobile="ask"] .panel-evidence,
-  .shell[data-mobile="eval"] .panel-evidence{display:none}
-  .shell[data-mobile="evidence"] .panel-main{display:none}
+  .shell[data-mobile="eval"] .panel-docs,
+  .shell[data-mobile="eval"] .panel-evidence,
+  .shell[data-mobile="evidence"] .panel-docs,
+  .shell[data-mobile="evidence"] .panel-main,
+  .shell[data-mobile="docs"] .panel-main,
+  .shell[data-mobile="docs"] .panel-evidence{display:none}
   .mobile-tabs{display:flex;grid-row:2;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px}
   .mtab{flex:1;border:0;background:transparent;padding:8px;border-radius:8px;color:var(--muted);font-size:14px}
   .mtab.active{background:var(--accent-soft);color:var(--accent);font-weight:700}

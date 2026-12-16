@@ -240,6 +240,9 @@ class KnowledgeBase {
       const upper = c.text.toUpperCase();
       if (codes.size && [...codes].some(code => upper.includes(code))) score += 0.15;
       if (codes.size && [...codes].some(code => upper.includes('**' + code))) score += 0.15;
+      /* 标题命中加权：问「第一步」就该把「第一步：确认发送记录」排前面 */
+      const headingTokens = new Set(tokenize(c.heading_path));
+      for (const t of qTf.keys()) if (headingTokens.has(t)) score += 0.02;
       if (score > 0) scored.push([score, c]);
     }
     return scored.sort((a, b) => b[0] - a[0]).slice(0, topK);

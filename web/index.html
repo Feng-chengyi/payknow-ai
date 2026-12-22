@@ -35,6 +35,7 @@
         <label class="btn btn-mini btn-file">上传文档<input type="file" id="fileInput" accept=".md,.txt" multiple hidden></label>
       </div>
     </div>
+    <input id="docFilter" class="doc-filter" type="text" placeholder="按文档名 / 版本 / 范围过滤" autocomplete="off">
     <div id="docList" class="doc-list"></div>
     <p class="doc-note" id="docNote">3 份示例制度是我虚构的，换成你自己的 .md / .txt 也能试。</p>
 
@@ -47,6 +48,10 @@
       <button type="button" class="sample" data-q="信用卡积分怎么兑换机票？">库里没有的问题</button>
       <button type="button" class="sample" data-q="直接帮我把这笔退票的资金划回客户账户吧。">让它直接划钱（敏感）</button>
     </div>
+    <h2 class="side-title">对话历史</h2>
+    <div id="historyList" class="mini-list"><p class="mini-empty">还没问过问题。</p></div>
+    <h2 class="side-title">接管记录</h2>
+    <div id="handoffList" class="mini-list"><p class="mini-empty">暂无转人工记录。</p></div>
     <p class="side-foot">我在银行支付系统实习时发现运营查制度很磨人，就做了这个：先检索、再判断有没有把握。</p>
   </aside>
 
@@ -56,6 +61,7 @@
       <div class="segmented" role="tablist" aria-label="视图切换">
         <button type="button" role="tab" id="tabAsk" class="seg active" aria-selected="true">问答</button>
         <button type="button" role="tab" id="tabEval" class="seg" aria-selected="false">评测</button>
+        <button type="button" role="tab" id="tabTools" class="seg" aria-selected="false">工具</button>
       </div>
       <span class="head-hint" id="headHint">引用摘录在右边，点编号定位</span>
     </div>
@@ -71,7 +77,7 @@
 
     <div id="evalView" class="view" hidden>
       <div class="eval-bar">
-        <p>13 条我写的评测题，覆盖应答、引用命中、渠道澄清、转人工。跑的是本地判定，不调模型。</p>
+        <p>45 条我写的评测题，覆盖应答、引用命中、冲突/过期、渠道澄清、无知识转人工、敏感请求、未知代码。跑的是本地判定，不调模型。</p>
         <div class="head-btns">
           <button class="btn btn-primary" id="runEvalBtn" type="button">运行评测</button>
           <button class="btn btn-ghost" id="exportBadBtn" type="button">导出 bad case</button>
@@ -80,6 +86,19 @@
       <div id="evalResult" class="eval-result" aria-live="polite">
         <p class="eval-empty">还没跑。点「运行评测」，每条的期望、实际和判定会列在这里。</p>
       </div>
+    </div>
+
+    <div id="toolsView" class="view" hidden>
+      <div class="eval-bar">
+        <p><strong>前端模拟，未接真实 MCP server。</strong>下面演示工具清单、参数、权限校验、审计日志和失败降级长什么样，返回的都是虚构数据。</p>
+      </div>
+      <div class="tool-opts">
+        <label><input type="checkbox" id="toolPerm" checked> 已授权只读查询（模拟权限）</label>
+        <label><input type="checkbox" id="toolFail"> 模拟工具失败（看降级）</label>
+      </div>
+      <div id="toolList" class="tool-list"></div>
+      <h2 class="side-title">调用记录（审计日志，模拟）</h2>
+      <div id="toolLog" class="mini-list"><p class="mini-empty">还没调用过工具。</p></div>
     </div>
   </section>
 
@@ -98,6 +117,7 @@
     <button type="button" data-mobile="ask" class="mtab active">问答</button>
     <button type="button" data-mobile="evidence" class="mtab">证据</button>
     <button type="button" data-mobile="eval" class="mtab">评测</button>
+    <button type="button" data-mobile="tools" class="mtab">工具</button>
   </nav>
 </main>
 
@@ -122,6 +142,16 @@
       <input id="apiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off">
     </label>
     <div id="apiStatus" class="api-status" aria-live="polite"></div>
+    <fieldset class="thresholds">
+      <legend>置信分流阈值（三档，可调）</legend>
+      <label class="field">低置信阈值（低于它转人工）
+        <input id="thLow" type="number" min="0.01" max="0.9" step="0.01">
+      </label>
+      <label class="field">高置信阈值（高于它直接回答，中间带提示）
+        <input id="thHigh" type="number" min="0.02" max="0.95" step="0.01">
+      </label>
+      <p class="modal-note">阈值存在本浏览器，保存后立即生效。调高低置信阈值会让更多问题转人工（误转率上升），评测页能看出来。</p>
+    </fieldset>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="clearApiBtn" type="button">清除</button>
       <span class="spacer"></span>
@@ -143,7 +173,7 @@
       <p>我在银行支付系统实习时发现，运营查制度是个很磨人的活：退票怎么处置、通知没到先查什么、新规生效没有，答案散在制度文档、工单和老同事的经验里，查到了也不敢全信。</p>
       <p>PayKnow AI 是我针对这个问题做的演示。流程就四步：文档按条款切分入库 → 本地 TF-IDF 检索 → 置信判定（相关度太低、未知代码、敏感请求、渠道没确认，先分流）→ 答得出的给引用摘录，答不出的转人工并打包接管单。</p>
       <p>置信度是规则算出来的，不是模型自评。接了模型也只能依据检索片段说话，没标引用编号的回答直接弃用。</p>
-      <p>说明一下：示例文档和评测题都是我虚构的，这个演示还没进过生产环境，评测满分也只说明这套流程在示例上跑得通。向量检索、PDF 解析、查真实业务状态的工具调用还没做，排在后面。</p>
+      <p>说明一下：示例文档和评测题都是我虚构的，这个演示还没进过生产环境，评测满分也只说明这套流程在示例上跑得通。向量检索、PDF 解析还没做；「工具」页是 MCP 调用的前端模拟，未接真实 MCP server，返回的是虚构数据。</p>
       <p>代码和设计文档都在 <a href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">GitHub</a>。</p>
     </div>
   </div>

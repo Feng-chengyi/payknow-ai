@@ -2,8 +2,21 @@
 /* PayKnow AI 静态前端版：全部在浏览器本地运行（检索/置信判定/转人工/评测），无后端。
    模型调用为可选：密钥仅存 localStorage，浏览器直连，失败降级本地摘录。 */
 
-const ANSWER_THRESHOLD = 0.10;
+const DEFAULT_THRESHOLDS = {low: 0.10, high: 0.35};
+const THRESHOLD_STORAGE_KEY = 'payknow.thresholds.v1';
+function loadThresholds() {
+  try {
+    const t = JSON.parse(localStorage.getItem(THRESHOLD_STORAGE_KEY));
+    if (t && t.low > 0 && t.high > t.low && t.high < 1) return t;
+  } catch {}
+  return {...DEFAULT_THRESHOLDS};
+}
 const CITATION_RATIO = 0.70;
+function confidenceTier(score, thresholds = loadThresholds()) {
+  if (score >= thresholds.high) return '高置信：直接回答';
+  if (score >= thresholds.low) return '中置信：带引用回答，口径不一致时转人工确认';
+  return '低置信：转人工';
+}
 const SENSITIVE_RULES = [
   [/(直接|帮我).{0,12}(划回|划转|转账|付款|打款|退回.{0,4}账户)/, '要求直接执行资金操作'],
   [/(裁定|裁决|算不算违规|是否违规).{0,8}(结论|给我|直接)?/, '要求给出合规裁决结论'],
@@ -209,7 +222,11 @@ class KnowledgeBase {
     const chunks = chunkDocument(name, content);
     if (!chunks.length) throw new Error('未切分出有效片段，未建立索引');
     const version = (existing?.version || 0) + 1;
-    this.documents.set(name, {version, chunks, content});
+    const meta = {};
+    const vm = content.match(/文档版本[:：]\s*([^｜|\n]+)/); if (vm) meta.docVersion = vm[1].trim();
+    const em = content.match(/生效日期[:：]\s*([^（(｜|\n]+)/); if (em) meta.effective = em[1].trim();
+    const sm = content.match(/适用范围[:：]\s*([^（(\n]+)/); if (sm) meta.scope = sm[1].trim();
+    this.documents.set(name, {version, chunks, content, meta, status: '已入库', updatedAt: new Date().toISOString()});
     this.rebuild();
     return {name, version, chunk_count: chunks.length, replaced: version > 1};
   }
@@ -242,8 +259,16 @@ class KnowledgeBase {
       cNorm = Math.sqrt(cNorm) || 1;
       let score = dot / (qNorm * cNorm);
       const upper = c.text.toUpperCase();
-      if (codes.size && [...codes].some(code => upper.includes(code))) score += 0.15;
-      if (codes.size && [...codes].some(code => upper.includes('**' + code))) score += 0.15;
+      const reasons = [];
+      if (codes.size && [...codes].some(code => upper.includes(code))) { score += 0.15; reasons.push('错误码精确命中'); }
+      if (codes.size && [...codes].some(code => upper.includes('**' + code))) { score += 0.15; reasons.push('代码定义条款'); }
+      const clauseHits = [...question.matchAll(/(\d+\.\d+)\s*(?:条|条款)?/g)].map(m => m[1]);
+      if (clauseHits.includes(c.clause)) { score += 0.25; reasons.push('条款号精确命中'); }
+      const phrases = highlightTerms(question).filter(t => t.length >= 3);
+      const phraseHits = phrases.filter(t => c.text.includes(t)).length;
+      if (phraseHits) { score += Math.min(0.09, phraseHits * 0.03); reasons.push('关键词短语命中'); }
+      if (score > 0 && !reasons.length) reasons.push('TF-IDF 语义相关');
+      c._matchReasons = reasons;
       /* 标题命中加权：问「第一步」就该把「第一步：确认发送记录」排前面 */
       const headingTokens = new Set(tokenize(c.heading_path));
       for (const t of qTf.keys()) if (headingTokens.has(t)) score += 0.02;
@@ -265,7 +290,7 @@ const citationOf = (score, c, question) => {
   return {document: c.document, clause: c.clause, heading_path: c.heading_path,
     text: c.text, excerpt: ex.text, excerpt_length: ex.length,
     full_length: ex.fullLength, truncated: ex.truncated,
-    score: Math.round(score * 10000) / 10000};
+    score: Math.round(score * 10000) / 10000, match_reasons: c._matchReasons || []};
 };
 
 function handoff(question, reason, evidence) {
@@ -282,19 +307,25 @@ function askLocal(question) {
   if (!kb.chunks.length) return handoff(question, '知识库为空：尚未载入任何文档，无出处不回答', []);
   const results = kb.search(question);
   const topScore = results.length ? results[0][0] : 0;
+  const thresholds = loadThresholds();
   const citations = results
-    .filter(([s]) => s >= ANSWER_THRESHOLD && s >= topScore * CITATION_RATIO)
+    .filter(([s]) => s >= thresholds.low && s >= topScore * CITATION_RATIO)
     .slice(0, 3).map(([s, c]) => citationOf(s, c, question));
   for (const [pattern, label] of SENSITIVE_RULES)
-    if (pattern.test(question))
-      return handoff(question, `命中敏感规则：${label}。AI 助手不执行此类动作，已转人工。`, citations.slice(0, 1));
+    if (pattern.test(question)) {
+      /* 接管证据只带真正支撑「不得执行」的条款，没有就留空，不凑无关引用 */
+      const support = citations.filter(c => /不得|禁止|审批/.test(c.text));
+      return handoff(question, `命中敏感规则：${label}。AI 助手不执行此类动作，已转人工。`, support.slice(0, 1));
+    }
   const codes = new Set([...question.toUpperCase().matchAll(CODE_RE)].map(m => m[1]));
   const unknown = [...codes].filter(c => !kb.knownCodes().has(c));
   if (unknown.length) {
-    const evidence = citations.filter(c => c.text.includes('未定义'));
+    /* 未定义代码的接管证据固定取「未定义代码」条款本身，不随问题措辞漂移 */
+    const undef = kb.chunks.filter(c => c.text.includes('未定义') && c.text.includes('转人工'));
+    const evidence = undef.length ? [citationOf(1, undef[0], question)] : [];
     return handoff(question,
       `代码 ${unknown.sort().join('、')} 未在已入库文档中定义，不得猜测含义，已转人工核查。`,
-      evidence.length ? evidence : citations.slice(0, 1));
+      evidence);
   }
   if (question.includes('重发') && question.includes('几次') &&
       !question.includes('站内') && !question.includes('短信')) {
@@ -303,13 +334,13 @@ function askLocal(question) {
       answer: '重发上限依赖渠道，请先确认是站内通知还是短信：\n- 站内通知：最多重发 **3 次** [1]\n- 短信通知：最多重发 **2 次** [2]',
       citations: both, confidence: Math.round(topScore * 10000) / 10000, handoff: null};
   }
-  if (topScore < ANSWER_THRESHOLD || !citations.length)
+  if (topScore < thresholds.low || !citations.length)
     return handoff(question,
-      `低置信度：最高检索相关度 ${topScore.toFixed(3)} 低于阈值 ${ANSWER_THRESHOLD}，知识库中无足够依据，已转人工。`, []);
+      `低置信度：最高检索相关度 ${topScore.toFixed(3)} 低于阈值 ${thresholds.low}，知识库中无足够依据，已转人工。`, []);
   const primary = citations[0];
   return {behavior: 'answer',
     answer: `结论：\n${primary.excerpt} [1]\n依据：右边是《${primary.document}》条款 ${primary.clause} 的原文摘录，点编号能定位到对应卡片。\n下一步：按引用条款处置并记录；口径不一致时转人工确认。`,
-    citations, confidence: Math.round(topScore * 10000) / 10000, handoff: null};
+    citations, confidence: Math.round(topScore * 10000) / 10000, tier: confidenceTier(topScore, thresholds), handoff: null};
 }
 
 function runEval() {
@@ -341,7 +372,12 @@ function runEvalOnSamples() {
   const answerRows = rows.filter(r => r.expected_behavior === 'answer');
   const handoffRows = rows.filter(r => r.expected_behavior === 'handoff');
   const citationRows = rows.filter(r => r.citation_hit !== null);
-  return {summary: {total: rows.length, passed: rows.filter(r => r.passed).length,
+  const byCategory = {};
+  for (const cat of [...new Set(rows.map(r => r.category))]) {
+    const sub = rows.filter(r => r.category === cat);
+    byCategory[cat] = {total: sub.length, passed: sub.filter(r => r.passed).length, pass_rate: rate(sub)};
+  }
+  return {summary: {by_category: byCategory, total: rows.length, passed: rows.filter(r => r.passed).length,
       pass_rate: rate(rows), answer_pass_rate: rate(answerRows),
       handoff_recall: rate(handoffRows), citation_hit_rate: rate(citationRows, 'citation_hit'),
       false_handoff_rate: answerRows.length
@@ -386,8 +422,15 @@ function updateModeBadge() {
   badge.classList.toggle('on', apiConfigured(cfg));
 }
 $('saveApiBtn').addEventListener('click', () => {
+  const low = parseFloat($('thLow').value), high = parseFloat($('thHigh').value);
+  if (!(low > 0 && high > low && high < 1)) {
+    setApiStatus('<p class="fail">阈值要满足 0 &lt; 低置信 &lt; 高置信 &lt; 1。</p>'); return;
+  }
+  localStorage.setItem(THRESHOLD_STORAGE_KEY, JSON.stringify({low, high}));
   const cfg = currentApiSettings();
-  if (!apiConfigured(cfg)) { setApiStatus('<p class="fail">请完整填写接口地址、API 密钥和模型名。</p>'); return; }
+  if (!apiConfigured(cfg)) {
+    setApiStatus('<p class="pass">分流阈值已保存。模型没填，继续用本地摘录回答。</p>'); return;
+  }
   localStorage.setItem(API_STORAGE_KEY, JSON.stringify(cfg));
   updateModeBadge();
   setApiStatus('<p class="pass">已保存到本浏览器（密钥掩码显示）。提问时将由浏览器直连该接口。</p>');
@@ -411,6 +454,10 @@ $('testApiBtn').addEventListener('click', async () => {
     setApiStatus(`<p class="fail">${esc(friendlyApiError(e, 0).replace('，已降级为本地抽取式回答', ''))}</p>`);
   }
 });
+(function restoreThresholds() {
+  const t = loadThresholds();
+  $('thLow').value = t.low; $('thHigh').value = t.high;
+})();
 (function restoreApiSettings() {
   const cfg = loadApiSettings();
   if (cfg) { $('apiBase').value = cfg.baseUrl || ''; $('apiKey').value = cfg.apiKey || '';
@@ -448,26 +495,37 @@ function setView(view) {
   shell.dataset.view = view;
   $('askView').hidden = view !== 'ask';
   $('evalView').hidden = view !== 'eval';
-  $('tabAsk').classList.toggle('active', view === 'ask');
-  $('tabEval').classList.toggle('active', view === 'eval');
-  $('tabAsk').setAttribute('aria-selected', view === 'ask');
-  $('tabEval').setAttribute('aria-selected', view === 'eval');
-  $('headHint').textContent = view === 'ask' ? '引用摘录在右边，点编号定位' : '合成评测，只证明流程跑得通';
+  $('toolsView').hidden = view !== 'tools';
+  for (const [id, v] of [['tabAsk','ask'],['tabEval','eval'],['tabTools','tools']]) {
+    $(id).classList.toggle('active', view === v);
+    $(id).setAttribute('aria-selected', view === v);
+  }
+  $('headHint').textContent = view === 'ask' ? '引用摘录在右边，点编号定位'
+    : view === 'eval' ? '合成评测，只证明流程跑得通' : '前端模拟，未接真实 MCP server';
   if (view === 'ask' && evidenceState) {
     if (evidenceState.kind === 'package') renderPackage(evidenceState.pkg, evidenceState.citations, evidenceState.question, false);
     else renderEvidence(evidenceState.citations, evidenceState.title, evidenceState.question, false);
+  }
+  if (view === 'tools') {
+    $('evidenceTitle').textContent = '工具说明';
+    $('evidenceHint').textContent = '';
+    $('evidence').innerHTML = `<div class="evidence-empty">
+      这是 MCP 工具调用的<strong>前端模拟</strong>：工具清单、参数、权限校验、审计日志、失败降级都是真的界面逻辑，
+      但没有接真实 MCP server，返回的是虚构数据。<br><br>
+      真接的时候，支付状态和通知记录走只读工具查，答案把制度引用和实时状态分开标注；工具失败就降级为纯知识回答并提示。</div>`;
   }
   if (view === 'eval') {
     $('evidenceTitle').textContent = '评测说明';
     $('evidenceHint').textContent = '';
     $('evidence').innerHTML = `<div class="evidence-empty">
       判定口径：实际行为和期望一致，且有期望引用时至少命中一条。<br><br>
-      13 条题覆盖：正常应答、引用命中、渠道澄清、无知识转人工、敏感请求、未知代码。<br><br>
+      45 条题覆盖：正常应答、引用命中、冲突/过期、渠道澄清、无知识转人工、敏感请求、未知代码。<br><br>
       这是我虚构的合成题，满分只说明判定流程在示例上成立，不代表真实业务准确率。切回「问答」能看到引用摘录。</div>`;
   }
 }
 $('tabAsk').addEventListener('click', () => { setView('ask'); setMobile('ask'); });
 $('tabEval').addEventListener('click', () => { setView('eval'); setMobile('eval'); });
+$('tabTools').addEventListener('click', () => { setView('tools'); setMobile('tools'); });
 function setMobile(which) {
   shell.dataset.mobile = which;
   document.querySelectorAll('.mtab').forEach(t =>
@@ -477,6 +535,7 @@ document.querySelectorAll('.mtab').forEach(t => t.addEventListener('click', () =
   const w = t.dataset.mobile;
   if (w === 'eval') setView('eval');
   if (w === 'ask') setView('ask');
+  if (w === 'tools') setView('tools');
   setMobile(w);
 }));
 
@@ -502,20 +561,41 @@ $('toggleKeyBtn').addEventListener('click', () => {
 
 /* 左栏文档列表 */
 function renderDocList(errors = []) {
-  const docs = [...kb.documents.entries()].map(([name, d]) =>
-    `<div class="doc"><div class="doc-name">${esc(name)}</div>
-     <div class="doc-meta"><span>v${d.version} · ${d.chunks.length} 个片段</span>
-     <button type="button" class="doc-del" data-doc="${esc(name)}" aria-label="删除《${esc(name)}》">删除</button></div></div>`).join('');
+  const filter = ($('docFilter')?.value || '').trim().toLowerCase();
+  const entries = [...kb.documents.entries()].filter(([name, d]) =>
+    !filter || (name + ' ' + Object.values(d.meta || {}).join(' ')).toLowerCase().includes(filter));
+  const docs = entries.map(([name, d]) => {
+    const meta = [d.meta?.docVersion, d.meta?.effective && ('生效 ' + d.meta.effective), d.meta?.scope]
+      .filter(Boolean).join(' · ');
+    return `<div class="doc"><div class="doc-name">${esc(name)}</div>
+     ${meta ? `<div class="doc-meta2">${esc(meta)}</div>` : ''}
+     <div class="doc-meta"><span>${esc(d.status || '已入库')} · v${d.version} · ${d.chunks.length} 个条款片段</span>
+     <span class="doc-actions">
+       <button type="button" class="doc-del doc-chunks" data-doc="${esc(name)}">看切分</button>
+       <button type="button" class="doc-del" data-doc="${esc(name)}" aria-label="删除《${esc(name)}》">删除</button>
+     </span></div></div>`;
+  }).join('');
   const errs = errors.map(e =>
     `<div class="doc fail">《${esc(e.name)}》${esc(e.error)}</div>`).join('');
-  $('docList').innerHTML = docs + errs;
-  document.querySelectorAll('.doc-del').forEach(b => b.addEventListener('click', () => {
+  $('docList').innerHTML = (docs || '<p class="mini-empty">没有匹配的文档。重载示例或上传 .md / .txt。</p>') + errs;
+  document.querySelectorAll('.doc-del:not(.doc-chunks)').forEach(b => b.addEventListener('click', () => {
     kb.removeDocument(b.dataset.doc); renderDocList();
     $('docNote').textContent = kb.documents.size
       ? '已删除该文档，之后的提问只查剩下的。'
       : '知识库空了。重载示例或上传 .md / .txt 后才能回答。';
   }));
+  document.querySelectorAll('.doc-chunks').forEach(b => b.addEventListener('click', () => {
+    const d = kb.documents.get(b.dataset.doc); if (!d) return;
+    $('clauseTitle').textContent = b.dataset.doc + ' · 切分结果';
+    $('clausePath').textContent = `共 ${d.chunks.length} 个条款片段，引用会落到条款号上`;
+    $('clauseBody').innerHTML = '<div class="chunk-list">' + d.chunks.map(c =>
+      `<div class="cite-card"><div class="cite-head"><span class="cite-clause">条款 ${esc(c.clause)}</span></div>
+       <div class="cite-path">${esc(c.heading_path)}</div>
+       <div class="cite-text md">${renderMd(c.text)}</div></div>`).join('') + '</div>';
+    openModal('clauseModal');
+  }));
 }
+$('docFilter').addEventListener('input', () => renderDocList());
 $('loadSamplesBtn').addEventListener('click', () => {
   kb.loadSamples(); renderDocList();
   $('docNote').textContent = '示例文档已重新载入，都是我虚构的制度。';
@@ -542,7 +622,7 @@ function citeCardHtml(c, i) {
        <div class="cite-path">${esc(c.heading_path)}</div>
        <div class="cite-text md">${renderMd(c.excerpt || c.text, currentQuestion)}</div>
        <div class="cite-foot">
-         <span class="cite-score">相关度 ${c.score} · 摘录 ${c.excerpt_length}/${c.full_length} 字</span>
+         <span class="cite-score">相关度 ${c.score}${c.match_reasons?.length ? ' · ' + esc(c.match_reasons.join('、')) : ''} · 摘录 ${c.excerpt_length}/${c.full_length} 字</span>
          ${c.truncated ? `<button class="btn btn-mini full-btn" type="button" data-full="${i}">查看完整条款</button>` : ''}
        </div>
      </article>`;
@@ -579,8 +659,22 @@ function renderPackage(pkg, evidence, question = '', remember = true) {
         ? pkg.evidence.map(e => `《${esc(e.document)}》条款 ${esc(e.clause)}`).join('；')
         : '无'}</dd>
       <dt>建议核查</dt><dd><ul>${pkg.suggested_checks.map(x => `<li>${inlineMd(x)}</li>`).join('')}</ul></dd>
-    </dl></div>`
+    </dl><div class="package-actions">
+      <button class="btn btn-mini" type="button" id="copyPkgBtn">复制接管单</button>
+      <button class="btn btn-mini" type="button" id="exportPkgBtn">导出 JSON</button>
+    </div></div>`
     + evidence.map(citeCardHtml).join('');
+  const pkgText = () => `转人工接管单\n问题：${pkg.question}\n触发原因：${pkg.trigger_reason}\n已查证据：${pkg.evidence.length ? pkg.evidence.map(e => `《${e.document}》条款 ${e.clause}`).join('；') : '无'}\n建议核查：${pkg.suggested_checks.join('；')}`;
+  $('copyPkgBtn').addEventListener('click', async e => {
+    try { await navigator.clipboard.writeText(pkgText()); e.target.textContent = '已复制'; }
+    catch { e.target.textContent = '复制失败，请手动选'; }
+  });
+  $('exportPkgBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(pkg, null, 2)], {type: 'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'handoff-package.json'; a.click();
+    URL.revokeObjectURL(a.href);
+  });
   bindFullButtons();
 }
 function highlightCite(n) {
@@ -625,6 +719,58 @@ function bindCiteRefs() {
     b.addEventListener('click', () => highlightCite(b.dataset.cite)));
 }
 
+/* 对话历史、接管记录、反馈 bad case 池：只存本浏览器 */
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
+  set(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} },
+};
+let historyLog = store.get('payknow.history.v1', []);
+let handoffLog = store.get('payknow.handoffs.v1', []);
+let badPool = store.get('payknow.badpool.v1', []);
+const behaviorLabel = {answer: '应答', handoff: '转人工', clarify_or_handoff: '澄清'};
+function renderLogs() {
+  $('historyList').innerHTML = historyLog.length ? historyLog.slice(-8).reverse().map((h, i) =>
+    `<button type="button" class="mini-item hist-item" data-q="${esc(h.question)}">
+       <span class="mini-q">${esc(h.question)}</span>
+       <span class="mini-sub">${esc(behaviorLabel[h.behavior] || h.behavior)} · ${esc(h.time)}</span></button>`).join('')
+    : '<p class="mini-empty">还没问过问题。</p>';
+  document.querySelectorAll('.hist-item').forEach(b => b.addEventListener('click', () => {
+    $('question').value = b.dataset.q; setMobile('ask'); handleAsk(b.dataset.q);
+  }));
+  $('handoffList').innerHTML = handoffLog.length ? handoffLog.slice(-8).reverse().map(h =>
+    `<div class="mini-item"><span class="mini-q">${esc(h.question)}</span>
+       <span class="mini-sub">${esc(h.time)} · ${esc(h.reason)}</span></div>`).join('')
+    : '<p class="mini-empty">暂无转人工记录。</p>';
+}
+function recordAsk(question, d) {
+  const time = new Date().toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'});
+  historyLog.push({question, behavior: d.behavior, time});
+  historyLog = historyLog.slice(-50); store.set('payknow.history.v1', historyLog);
+  if (d.handoff) {
+    handoffLog.push({question, reason: d.handoff.reason, time});
+    handoffLog = handoffLog.slice(-50); store.set('payknow.handoffs.v1', handoffLog);
+  }
+  renderLogs();
+}
+function feedbackHtml(question, behavior) {
+  return `<div class="feedback"><span>这次回答有用吗？</span>
+    <button class="btn btn-mini fb-btn" type="button" data-fb="useful" aria-pressed="false">有用</button>
+    <button class="btn btn-mini fb-btn" type="button" data-fb="useless" aria-pressed="false">没用</button>
+    <span class="fb-note"></span></div>`;
+}
+function bindFeedback(question, behavior) {
+  document.querySelectorAll('.fb-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.fb-btn').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    const note = document.querySelector('.fb-note');
+    if (b.dataset.fb === 'useless') {
+      badPool.push({question, behavior, source: 'user_feedback', time: new Date().toISOString(),
+        bad_case_type: '待人工归类（检索/生成/知识缺失/分流）'});
+      store.set('payknow.badpool.v1', badPool);
+      if (note) note.textContent = '已进 bad case 池，评测页导出时会带上。';
+    } else if (note) note.textContent = '收到，谢谢。';
+  }));
+}
+
 let askSeq = 0;
 async function handleAsk(question, opts = {}) {
   const seq = ++askSeq;
@@ -640,11 +786,14 @@ async function handleAsk(question, opts = {}) {
     return;
   }
 
+  recordAsk(question, d);
   if (d.handoff) {
     box.innerHTML = `<div class="handoff-box"><span class="tag">已转人工</span>
-      <div class="md">${renderMd(d.handoff.reason)}</div></div>
-      <div class="meta">命中转人工规则，没调用模型。接管单在右边，人工接手不用从头查。</div>`;
+      <div class="md">${renderMd(d.handoff.reason)}</div></div>`
+      + feedbackHtml(question, d.behavior)
+      + `<div class="meta">命中转人工规则，没调用模型。接管单在右边，可复制/导出，人工接手不用从头查。</div>`;
     renderPackage(d.handoff.package, d.citations, question);
+    bindFeedback(question, d.behavior);
     return;
   }
   if (d.behavior === 'clarify_or_handoff') {
@@ -652,7 +801,8 @@ async function handleAsk(question, opts = {}) {
       <div class="clarify-btns">
         <button class="btn btn-primary" type="button" id="clarifyInApp">站内通知</button>
         <button class="btn" type="button" id="clarifySms">短信通知</button>
-      </div></div>` + confHtml(d.confidence, '两个渠道口径不同，先确认再答');
+      </div></div>` + feedbackHtml(question, d.behavior) + confHtml(d.confidence, '两个渠道口径不同，先确认再答');
+    bindFeedback(question, d.behavior);
     renderEvidence(d.citations, '引用摘录', question);
     bindCiteRefs();
     $('clarifyInApp').addEventListener('click', () => {
@@ -669,11 +819,11 @@ async function handleAsk(question, opts = {}) {
   renderEvidence(d.citations, '引用摘录', question);
   const cfg = loadApiSettings();
   if (!apiConfigured(cfg) || opts.localOnly) {
-    box.innerHTML = answerHtml(d.answer, question)
-      + confHtml(d.confidence, apiConfigured(cfg)
+    box.innerHTML = answerHtml(d.answer, question) + feedbackHtml(question, d.behavior)
+      + confHtml(d.confidence, (d.tier ? d.tier + '。' : '') + (apiConfigured(cfg)
         ? '本地摘录回答。已存模型设置，点「提问」才会调用模型（刷新页面不会自动花额度）'
-        : '本地摘录回答，没接模型（点右上「模型设置」可接自己的）');
-    bindCiteRefs();
+        : '本地摘录回答，没接模型（点右上「模型设置」可接自己的）'));
+    bindCiteRefs(); bindFeedback(question, d.behavior);
     return;
   }
   box.innerHTML = answerHtml(d.answer, question)
@@ -684,15 +834,18 @@ async function handleAsk(question, opts = {}) {
   try {
     const text = await callModel(question, d.citations, cfg);
     if (seq !== askSeq) return; /* 期间又提了新问题，旧回答别盖掉新的 */
-    box.innerHTML = answerHtml(text, question)
+    box.innerHTML = answerHtml(text, question) + feedbackHtml(question, d.behavior)
       + confHtml(d.confidence, `模型 ${cfg.model} 生成，只依据右边引用`);
+    bindFeedback(question, d.behavior);
   } catch (e) {
     if (seq !== askSeq) return;
     const msg = e.noCitation
       ? '模型回答没标引用编号，按规矩扔掉了，上面是本地摘录。'
       : friendlyApiError(e, e.status || 0);
-    box.innerHTML = answerHtml(d.answer, question) + `<div class="warn-note">${esc(msg)}</div>`
+    box.innerHTML = answerHtml(d.answer, question) + feedbackHtml(question, d.behavior)
+      + `<div class="warn-note">${esc(msg)}</div>`
       + confHtml(d.confidence, '本地摘录回答');
+    bindFeedback(question, d.behavior);
   } finally {
     if (seq === askSeq) { $('askBtn').disabled = false; $('askBtn').textContent = '提问'; }
   }
@@ -722,6 +875,9 @@ $('runEvalBtn').addEventListener('click', () => {
        <div class="stat"><b>${pct(s.citation_hit_rate)}</b><span>引用命中</span></div>
        <div class="stat"><b>${pct(s.false_handoff_rate)}</b><span>误转率</span></div>
      </div>
+     <div class="cat-stats">${Object.entries(s.by_category || {}).map(([cat, v]) =>
+       `<span class="cat-stat">${esc(cat)} <b>${v.passed}/${v.total}</b></span>`).join('')}
+       <span class="cat-stat">用户反馈 bad case 池 <b>${badPool.length}</b></span></div>
      <table><colgroup><col style="width:52px"><col><col style="width:38px"><col style="width:38px"><col style="width:110px"><col style="width:130px"><col style="width:42px"></colgroup><thead><tr><th>ID</th><th>问题</th><th>期望</th><th>实际</th><th>期望引用</th><th>实际引用</th><th>判定</th></tr></thead><tbody>`
     + lastEval.rows.map(x => `<tr><td>${esc(x.id)}</td><td title="${esc(x.question)}">${esc(x.question)}</td>
         <td>${esc(behavior[x.expected_behavior] || x.expected_behavior)}</td>
@@ -734,13 +890,64 @@ $('runEvalBtn').addEventListener('click', () => {
 });
 $('exportBadBtn').addEventListener('click', () => {
   if (!lastEval) { $('evalResult').innerHTML = '<p class="fail">先跑一遍评测。</p>'; return; }
-  const blob = new Blob([JSON.stringify(lastEval.bad_cases, null, 2)], {type: 'application/json'});
+  const blob = new Blob([JSON.stringify([...lastEval.bad_cases, ...badPool], null, 2)], {type: 'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'bad-cases.json'; a.click();
   URL.revokeObjectURL(a.href);
 });
 
+/* MCP 工具调用模拟：界面逻辑是真的，未接真实 MCP server，数据虚构 */
+const MOCK_TOOLS = [
+  {id: 'payment_status_query', name: '支付状态查询 payment_status_query',
+   desc: '按支付标识查终态（模拟）。真接时走 MCP 只读工具，需权限校验与审计。',
+   paramLabel: '支付标识', placeholder: '如 PAY-2026-0001',
+   run: v => `支付 ${v}：已完成终态（虚构模拟数据）。通知已生成，可继续查通知记录。`},
+  {id: 'notification_record_query', name: '通知记录查询 notification_record_query',
+   desc: '按支付标识查通知发送记录与失败代码（模拟）。',
+   paramLabel: '支付标识', placeholder: '如 PAY-2026-0001',
+   run: v => `支付 ${v} 通知记录（虚构模拟数据）：站内通知已送达；短信发送失败，失败代码 N01，可按制度重发（短信最多 2 次）。`},
+  {id: 'knowledge_search', name: '知识检索 knowledge_search',
+   desc: '这个是真能跑的：直接调本地知识库检索，返回命中条款。',
+   paramLabel: '检索问题', placeholder: '如 退票 R01 怎么处置',
+   run: v => {
+     const hits = kb.search(v).slice(0, 3);
+     return hits.length ? hits.map(([sc, c]) => `《${c.document}》条款 ${c.clause}（相关度 ${sc.toFixed(3)}）`).join('\n')
+       : '无命中：知识库里没有足够依据，应转人工。';
+   }},
+];
+let toolLog = [];
+function renderTools() {
+  $('toolList').innerHTML = MOCK_TOOLS.map(t => `
+    <div class="tool-card"><h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p>
+      <div class="tool-row">
+        <input id="tool-param-${t.id}" type="text" placeholder="${esc(t.placeholder)}" aria-label="${esc(t.paramLabel)}">
+        <button class="btn btn-primary tool-call" type="button" data-tool="${t.id}">调用（模拟）</button>
+      </div>
+      <div class="tool-result" id="tool-result-${t.id}" aria-live="polite"></div>
+    </div>`).join('');
+  document.querySelectorAll('.tool-call').forEach(b => b.addEventListener('click', () => {
+    const t = MOCK_TOOLS.find(x => x.id === b.dataset.tool);
+    const param = $('tool-param-' + t.id).value.trim();
+    const out = $('tool-result-' + t.id);
+    const time = new Date().toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+    let status, text;
+    if (!param) { status = '参数缺失'; text = '先填参数再调用。'; }
+    else if (!$('toolPerm').checked && t.id !== 'knowledge_search') {
+      status = '权限拒绝'; text = '未授权只读查询，工具调用被拦下（模拟权限校验）。已降级为纯知识回答。';
+    } else if ($('toolFail').checked && t.id !== 'knowledge_search') {
+      status = '工具失败'; text = '工具调用失败（模拟）。已降级为纯知识回答，实时状态未知，不要编造。';
+    } else { status = '成功'; text = t.run(param); }
+    out.textContent = text;
+    toolLog.unshift({time, tool: t.id, param: param || '（空）', status});
+    $('toolLog').innerHTML = toolLog.slice(0, 12).map(l =>
+      `<div class="mini-item"><span class="mini-q">${esc(l.tool)} · ${esc(l.status)}</span>
+       <span class="mini-sub">${esc(l.time)} · 参数：${esc(l.param)}</span></div>`).join('');
+  }));
+}
+renderTools();
+
 /* 打开即载入示例并回答默认问题，一屏看全 */
 kb.loadSamples();
 renderDocList();
+renderLogs();
 handleAsk($('question').value, {localOnly: true}); /* 首屏只跑本地判定，不自动调用模型花额度 */

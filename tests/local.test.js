@@ -6,8 +6,8 @@ global.window = {};
 eval(fs.readFileSync(path.join(root, 'web/data.js'), 'utf8'));
 let app = fs.readFileSync(path.join(root, 'web/app.js'), 'utf8');
 app = app.slice(0, app.indexOf('/* ---------- API 设置'));
-eval(app + ';global.__api={runEval,askLocal,kb,chunkDocument,confidenceTier};');
-const {runEval, askLocal, kb, chunkDocument, confidenceTier} = global.__api;
+eval(app + ';global.__api={runEval,askLocal,kb,chunkDocument,confidenceTier,docExpiryStatus,routeDecision};');
+const {runEval, askLocal, kb, chunkDocument, confidenceTier, docExpiryStatus, routeDecision} = global.__api;
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log(cond ? 'PASS' : 'FAIL', name); };
 
@@ -32,6 +32,20 @@ check('切分保留条款号', chunkDocument('t.md', '# T\n\n## 1.1 甲\n内容�
 check('置信三档', confidenceTier(0.5).startsWith('高') && confidenceTier(0.2).startsWith('中')
   && confidenceTier(0.01).startsWith('低'));
 check('文档元数据解析', [...kb.documents.values()].every(d => d.meta && d.status === '已入库'));
+
+check('有效期状态判定', docExpiryStatus({expiry:'2026-06-30'}, new Date('2026-12-22')).state === 'expired'
+  && docExpiryStatus({expiry:'2027-01-15'}, new Date('2026-12-22')).state === 'expiring'
+  && docExpiryStatus({}, new Date()).state === 'none');
+check('模型路由：高置信走本地、中置信走模型',
+  routeDecision('高置信', 'auto', true).route === 'local'
+  && routeDecision('中置信', 'auto', true).route === 'model'
+  && routeDecision('中置信', 'auto', false).route === 'local');
+kb.documents = new Map(); kb.loadSamples('service');
+check('客服场景包可答退款时限', askLocal('退款审核通过后几个工作日内到账？').behavior === 'answer');
+kb.documents = new Map(); kb.loadSamples('compliance');
+check('合规场景包可答报告时限', askLocal('可疑交易报告应在几个工作日内提交？').behavior === 'answer');
+check('合规场景含已过期文档可识别',
+  [...kb.documents.values()].some(d => docExpiryStatus(d.meta, new Date('2026-12-22')).state === 'expired'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

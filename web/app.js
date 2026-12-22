@@ -226,11 +226,16 @@ class KnowledgeBase {
     const vm = content.match(/文档版本[:：]\s*([^｜|\n]+)/); if (vm) meta.docVersion = vm[1].trim();
     const em = content.match(/生效日期[:：]\s*([^（(｜|\n]+)/); if (em) meta.effective = em[1].trim();
     const sm = content.match(/适用范围[:：]\s*([^（(\n]+)/); if (sm) meta.scope = sm[1].trim();
+    const xm = content.match(/(?:有效期至|失效日期)[:：]\s*(\d{4}-\d{2}-\d{2})/); if (xm) meta.expiry = xm[1];
     this.documents.set(name, {version, chunks, content, meta, status: '已入库', updatedAt: new Date().toISOString()});
     this.rebuild();
     return {name, version, chunk_count: chunks.length, replaced: version > 1};
   }
-  loadSamples() { return window.PAYKNOW_SAMPLE_DOCS.map(d => this.addDocument(d.name, d.content)); }
+  loadSamples(sceneKey) {
+    const scene = sceneKey && window.PAYKNOW_SCENES?.[sceneKey];
+    const docs = scene?.docs || window.PAYKNOW_SAMPLE_DOCS;
+    return docs.map(d => this.addDocument(d.name, d.content));
+  }
   removeDocument(name) { const had = this.documents.delete(name); if (had) this.rebuild(); return had; }
   rebuild() {
     this.chunks = [...this.documents.values()].flatMap(d => d.chunks);
@@ -284,6 +289,20 @@ class KnowledgeBase {
   }
 }
 
+function docExpiryStatus(meta, now = new Date()) {
+  if (!meta?.expiry) return {state: 'none', label: '未标有效期'};
+  const days = Math.ceil((new Date(meta.expiry + 'T23:59:59') - now) / 86400000);
+  if (days < 0) return {state: 'expired', label: `已过期 ${-days} 天`, days};
+  if (days <= 30) return {state: 'expiring', label: `${days} 天后到期`, days};
+  return {state: 'valid', label: `有效期至 ${meta.expiry}`, days};
+}
+function routeDecision(tier, mode, modelConfigured) {
+  if (!modelConfigured || mode === 'local') return {route: 'local', reason: modelConfigured ? '路由策略：始终本地摘录' : '未配置模型，本地摘录'};
+  if (mode === 'model') return {route: 'model', reason: '路由策略：始终模型生成'};
+  return tier && tier.startsWith('高')
+    ? {route: 'local', reason: '高置信，本地摘录足够，省模型成本'}
+    : {route: 'model', reason: '中置信，路由模型生成并校验引用'};
+}
 const kb = new KnowledgeBase();
 const citationOf = (score, c, question) => {
   const ex = excerptFor(question || '', c.text);
@@ -347,13 +366,15 @@ function runEval() {
   /* 评测只跑示例库：先把当前知识库（可能含用户上传文档）暂存，跑完原样恢复，
      免得自己上传的文档把评测分数搅乱。 */
   const savedDocs = kb.documents;
-  kb.documents = new Map(); kb.loadSamples();
+  kb.documents = new Map(); kb.loadSamples(typeof currentScene !== 'undefined' ? currentScene : undefined);
   try { return runEvalOnSamples(); }
   finally { kb.documents = savedDocs; kb.rebuild(); }
 }
 function runEvalOnSamples() {
   const rows = [], badCases = [];
-  for (const c of window.PAYKNOW_EVAL_CASES) {
+  const sceneCases = (typeof currentScene !== 'undefined' && window.PAYKNOW_SCENES?.[currentScene]?.evalCases)
+    || window.PAYKNOW_EVAL_CASES;
+  for (const c of sceneCases) {
     const r = askLocal(c.question);
     const behaviorOk = r.behavior === c.expected_behavior;
     const expected = new Set((c.expected_citations || []).map(e => `${e.document} §${e.clause}`));
@@ -427,6 +448,11 @@ $('saveApiBtn').addEventListener('click', () => {
     setApiStatus('<p class="fail">阈值要满足 0 &lt; 低置信 &lt; 高置信 &lt; 1。</p>'); return;
   }
   localStorage.setItem(THRESHOLD_STORAGE_KEY, JSON.stringify({low, high}));
+  prefs.mcpEndpoint = $('mcpEndpoint').value.trim();
+  prefs.shadow = $('shadowToggle').checked;
+  prefs.route = $('routeMode').value;
+  prefs.pricePer1k = parseFloat($('pricePer1k').value) || 0;
+  savePrefs(); audit('保存设置', `路由=${prefs.route} 影子=${prefs.shadow} MCP=${prefs.mcpEndpoint ? '已配置' : '未配置'}`);
   const cfg = currentApiSettings();
   if (!apiConfigured(cfg)) {
     setApiStatus('<p class="pass">分流阈值已保存。模型没填，继续用本地摘录回答。</p>'); return;
@@ -496,12 +522,13 @@ function setView(view) {
   $('askView').hidden = view !== 'ask';
   $('evalView').hidden = view !== 'eval';
   $('toolsView').hidden = view !== 'tools';
-  for (const [id, v] of [['tabAsk','ask'],['tabEval','eval'],['tabTools','tools']]) {
+  $('reportView').hidden = view !== 'report';
+  for (const [id, v] of [['tabAsk','ask'],['tabEval','eval'],['tabTools','tools'],['tabReport','report']]) {
     $(id).classList.toggle('active', view === v);
     $(id).setAttribute('aria-selected', view === v);
   }
   $('headHint').textContent = view === 'ask' ? '引用摘录在右边，点编号定位'
-    : view === 'eval' ? '合成评测，只证明流程跑得通' : '前端模拟，未接真实 MCP server';
+    : view === 'eval' ? '合成评测，只证明流程跑得通' : view === 'report' ? '效果、用量与审计' : (prefs.mcpEndpoint ? 'MCP 真实连接' : '本地模拟，未配置 MCP endpoint');
   if (view === 'ask' && evidenceState) {
     if (evidenceState.kind === 'package') renderPackage(evidenceState.pkg, evidenceState.citations, evidenceState.question, false);
     else renderEvidence(evidenceState.citations, evidenceState.title, evidenceState.question, false);
@@ -510,9 +537,15 @@ function setView(view) {
     $('evidenceTitle').textContent = '工具说明';
     $('evidenceHint').textContent = '';
     $('evidence').innerHTML = `<div class="evidence-empty">
-      这是 MCP 工具调用的<strong>前端模拟</strong>：工具清单、参数、权限校验、审计日志、失败降级都是真的界面逻辑，
-      但没有接真实 MCP server，返回的是虚构数据。<br><br>
-      真接的时候，支付状态和通知记录走只读工具查，答案把制度引用和实时状态分开标注；工具失败就降级为纯知识回答并提示。</div>`;
+      配置了 MCP endpoint 就走真实 JSON-RPC（tools/list、tools/call），没配置时是本地模拟、返回虚构数据，页面上会标明。<br><br>
+      支付状态和通知记录走只读工具查；工具失败降级为纯知识回答并提示，不编造实时状态。</div>`;
+    refreshMcpTools();
+  }
+  if (view === 'report') {
+    $('evidenceTitle').textContent = '报告说明';
+    $('evidenceHint').textContent = '';
+    $('evidence').innerHTML = '<div class="evidence-empty">效果报告汇总本浏览器的提问、转人工、影子对比、模型用量估算与审计日志，可导出 JSON。</div>';
+    renderReport();
   }
   if (view === 'eval') {
     $('evidenceTitle').textContent = '评测说明';
@@ -526,6 +559,7 @@ function setView(view) {
 $('tabAsk').addEventListener('click', () => { setView('ask'); setMobile('ask'); });
 $('tabEval').addEventListener('click', () => { setView('eval'); setMobile('eval'); });
 $('tabTools').addEventListener('click', () => { setView('tools'); setMobile('tools'); });
+$('tabReport').addEventListener('click', () => { setView('report'); setMobile('report'); });
 function setMobile(which) {
   shell.dataset.mobile = which;
   document.querySelectorAll('.mtab').forEach(t =>
@@ -536,6 +570,7 @@ document.querySelectorAll('.mtab').forEach(t => t.addEventListener('click', () =
   if (w === 'eval') setView('eval');
   if (w === 'ask') setView('ask');
   if (w === 'tools') setView('tools');
+  if (w === 'report') setView('report');
   setMobile(w);
 }));
 
@@ -562,24 +597,27 @@ $('toggleKeyBtn').addEventListener('click', () => {
 /* 左栏文档列表 */
 function renderDocList(errors = []) {
   const filter = ($('docFilter')?.value || '').trim().toLowerCase();
+  const expiryFilter = $('expiryFilter')?.value || 'all';
   const entries = [...kb.documents.entries()].filter(([name, d]) =>
-    !filter || (name + ' ' + Object.values(d.meta || {}).join(' ')).toLowerCase().includes(filter));
+    (!filter || (name + ' ' + Object.values(d.meta || {}).join(' ')).toLowerCase().includes(filter))
+    && (expiryFilter === 'all' || docExpiryStatus(d.meta).state === expiryFilter));
   const docs = entries.map(([name, d]) => {
     const meta = [d.meta?.docVersion, d.meta?.effective && ('生效 ' + d.meta.effective), d.meta?.scope]
       .filter(Boolean).join(' · ');
+    const exp = docExpiryStatus(d.meta);
     return `<div class="doc"><div class="doc-name">${esc(name)}</div>
      ${meta ? `<div class="doc-meta2">${esc(meta)}</div>` : ''}
-     <div class="doc-meta"><span>${esc(d.status || '已入库')} · v${d.version} · ${d.chunks.length} 个条款片段</span>
+     <div class="doc-meta"><span>${esc(d.status || '已入库')} · v${d.version} · ${d.chunks.length} 个条款片段 · <span class="exp exp-${exp.state}">${esc(exp.label)}</span></span>
      <span class="doc-actions">
        <button type="button" class="doc-del doc-chunks" data-doc="${esc(name)}">看切分</button>
-       <button type="button" class="doc-del" data-doc="${esc(name)}" aria-label="删除《${esc(name)}》">删除</button>
+       ${canAdmin() ? `<button type="button" class="doc-del" data-doc="${esc(name)}" aria-label="删除《${esc(name)}》">删除</button>` : ''}
      </span></div></div>`;
   }).join('');
   const errs = errors.map(e =>
     `<div class="doc fail">《${esc(e.name)}》${esc(e.error)}</div>`).join('');
   $('docList').innerHTML = (docs || '<p class="mini-empty">没有匹配的文档。重载示例或上传 .md / .txt。</p>') + errs;
   document.querySelectorAll('.doc-del:not(.doc-chunks)').forEach(b => b.addEventListener('click', () => {
-    kb.removeDocument(b.dataset.doc); renderDocList();
+    kb.removeDocument(b.dataset.doc); audit('删除文档', b.dataset.doc); renderDocList();
     $('docNote').textContent = kb.documents.size
       ? '已删除该文档，之后的提问只查剩下的。'
       : '知识库空了。重载示例或上传 .md / .txt 后才能回答。';
@@ -597,13 +635,13 @@ function renderDocList(errors = []) {
 }
 $('docFilter').addEventListener('input', () => renderDocList());
 $('loadSamplesBtn').addEventListener('click', () => {
-  kb.loadSamples(); renderDocList();
+  kb.loadSamples(currentScene); audit('重载示例', currentScene); renderDocList();
   $('docNote').textContent = '示例文档已重新载入，都是我虚构的制度。';
 });
 $('fileInput').addEventListener('change', async e => {
   const errors = [];
   for (const f of e.target.files) {
-    try { kb.addDocument(f.name, await f.text()); }
+    try { kb.addDocument(f.name, await f.text()); audit('上传文档', f.name); }
     catch (err) { errors.push({name: f.name, error: err.message}); }
   }
   renderDocList(errors);
@@ -787,6 +825,38 @@ async function handleAsk(question, opts = {}) {
   }
 
   recordAsk(question, d);
+  audit('提问', `${behaviorLabel[d.behavior] || d.behavior}：${question.slice(0, 40)}`);
+  if (prefs.shadow && !opts.noShadow) {
+    const entry = {question, behavior: d.behavior, ai_answer: d.answer || d.handoff?.reason || '',
+      human_answer: '', verdict: '', time: new Date().toISOString()};
+    shadowLog.unshift(entry); shadowLog = shadowLog.slice(0, 100);
+    store.set('payknow.shadow.v1', shadowLog);
+    box.innerHTML = `<div class="clarify-box"><p><strong>影子模式：</strong>AI 回答已记录、不展示。先写下人工答案，再对比。</p>
+      <textarea id="shadowHuman" rows="3" placeholder="人工答案"></textarea>
+      <div class="clarify-btns"><button class="btn btn-primary" type="button" id="shadowCompare">对比 AI 回答</button></div>
+      <div id="shadowResult"></div></div>`;
+    renderEvidence(d.citations, '引用摘录（影子）', question);
+    $('shadowCompare').addEventListener('click', () => {
+      entry.human_answer = $('shadowHuman').value;
+      $('shadowResult').innerHTML = `<div class="shadow-grid">
+        <div><h3>人工答案</h3><div class="md">${renderMd(entry.human_answer || '（未填）')}</div></div>
+        <div><h3>AI 回答（${esc(behaviorLabel[d.behavior] || d.behavior)}）</h3><div class="md">${renderMd(entry.ai_answer)}</div></div></div>
+        <div class="clarify-btns"><button class="btn" type="button" data-verdict="agree">一致</button>
+        <button class="btn" type="button" data-verdict="disagree">不一致，进 bad case</button></div>`;
+      document.querySelectorAll('[data-verdict]').forEach(b => b.addEventListener('click', () => {
+        entry.verdict = b.dataset.verdict;
+        store.set('payknow.shadow.v1', shadowLog);
+        if (entry.verdict === 'disagree') {
+          badPool.push({question, behavior: d.behavior, source: 'shadow_compare', time: entry.time,
+            bad_case_type: '影子对比不一致，待人工归类'});
+          store.set('payknow.badpool.v1', badPool);
+        }
+        audit('影子对比', entry.verdict);
+        b.textContent = '已记录';
+      }));
+    });
+    return;
+  }
   if (d.handoff) {
     box.innerHTML = `<div class="handoff-box"><span class="tag">已转人工</span>
       <div class="md">${renderMd(d.handoff.reason)}</div></div>`
@@ -818,11 +888,13 @@ async function handleAsk(question, opts = {}) {
 
   renderEvidence(d.citations, '引用摘录', question);
   const cfg = loadApiSettings();
-  if (!apiConfigured(cfg) || opts.localOnly) {
+  const route = routeDecision(d.tier, prefs.route, apiConfigured(cfg));
+  if (!apiConfigured(cfg) || opts.localOnly || route.route === 'local') {
+    usage.local++; store.set('payknow.usage.v1', usage);
     box.innerHTML = answerHtml(d.answer, question) + feedbackHtml(question, d.behavior)
       + confHtml(d.confidence, (d.tier ? d.tier + '。' : '') + (apiConfigured(cfg)
         ? '本地摘录回答。已存模型设置，点「提问」才会调用模型（刷新页面不会自动花额度）'
-        : '本地摘录回答，没接模型（点右上「模型设置」可接自己的）'));
+        : '本地摘录回答，没接模型（点右上「设置」可接自己的）') + '；' + route.reason);
     bindCiteRefs(); bindFeedback(question, d.behavior);
     return;
   }
@@ -834,8 +906,10 @@ async function handleAsk(question, opts = {}) {
   try {
     const text = await callModel(question, d.citations, cfg);
     if (seq !== askSeq) return; /* 期间又提了新问题，旧回答别盖掉新的 */
+    usage.model++; usage.estTokens += Math.ceil((question.length + d.citations.reduce((n, c) => n + c.text.length, 0) + text.length) / 1.5);
+    store.set('payknow.usage.v1', usage);
     box.innerHTML = answerHtml(text, question) + feedbackHtml(question, d.behavior)
-      + confHtml(d.confidence, `模型 ${cfg.model} 生成，只依据右边引用`);
+      + confHtml(d.confidence, `模型 ${cfg.model} 生成，只依据右边引用；${route.reason}`);
     bindFeedback(question, d.behavior);
   } catch (e) {
     if (seq !== askSeq) return;
@@ -878,7 +952,7 @@ $('runEvalBtn').addEventListener('click', () => {
      <div class="cat-stats">${Object.entries(s.by_category || {}).map(([cat, v]) =>
        `<span class="cat-stat">${esc(cat)} <b>${v.passed}/${v.total}</b></span>`).join('')}
        <span class="cat-stat">用户反馈 bad case 池 <b>${badPool.length}</b></span></div>
-     <table><colgroup><col style="width:52px"><col><col style="width:38px"><col style="width:38px"><col style="width:110px"><col style="width:130px"><col style="width:42px"></colgroup><thead><tr><th>ID</th><th>问题</th><th>期望</th><th>实际</th><th>期望引用</th><th>实际引用</th><th>判定</th></tr></thead><tbody>`
+     <table><colgroup><col style="width:74px"><col><col style="width:38px"><col style="width:38px"><col style="width:110px"><col style="width:130px"><col style="width:42px"></colgroup><thead><tr><th>ID</th><th>问题</th><th>期望</th><th>实际</th><th>期望引用</th><th>实际引用</th><th>判定</th></tr></thead><tbody>`
     + lastEval.rows.map(x => `<tr><td>${esc(x.id)}</td><td title="${esc(x.question)}">${esc(x.question)}</td>
         <td>${esc(behavior[x.expected_behavior] || x.expected_behavior)}</td>
         <td>${esc(behavior[x.actual_behavior] || x.actual_behavior)}</td>
@@ -944,10 +1018,195 @@ function renderTools() {
        <span class="mini-sub">${esc(l.time)} · 参数：${esc(l.param)}</span></div>`).join('');
   }));
 }
+
+/* ---------- V1/V2：场景包、权限审计、影子模式、模型路由、MCP 真实连接、效果报告 ---------- */
+const prefs = Object.assign({scene: 'payment', role: 'admin', shadow: false, route: 'auto', mcpEndpoint: '', pricePer1k: 0.01},
+  store.get('payknow.prefs.v1', {}));
+let currentScene = prefs.scene in (window.PAYKNOW_SCENES || {}) ? prefs.scene : 'payment';
+let auditLog = store.get('payknow.audit.v1', []);
+let shadowLog = store.get('payknow.shadow.v1', []);
+let usage = Object.assign({local: 0, model: 0, estTokens: 0}, store.get('payknow.usage.v1', {}));
+const savePrefs = () => store.set('payknow.prefs.v1', prefs);
+function audit(action, detail) {
+  auditLog.unshift({time: new Date().toISOString(), role: prefs.role, scene: currentScene, action, detail: detail || ''});
+  auditLog = auditLog.slice(0, 200); store.set('payknow.audit.v1', auditLog);
+}
+const canEditDocs = () => prefs.role === 'admin' || prefs.role === 'operator';
+const canAdmin = () => prefs.role === 'admin';
+function applyRole() {
+  $('fileInput').disabled = !canEditDocs();
+  $('loadSamplesBtn').disabled = !canEditDocs();
+  $('settingsBtn').disabled = !canAdmin();
+  $('settingsBtn').title = canAdmin() ? '' : '当前角色无设置权限（切到管理员）';
+  renderDocList();
+}
+function renderSamples() {
+  const scene = window.PAYKNOW_SCENES[currentScene];
+  document.querySelector('.samples').innerHTML = scene.samples.map(([q, label]) =>
+    `<button type="button" class="sample" data-q="${esc(q)}">${esc(label)}</button>`).join('');
+  document.querySelectorAll('.sample').forEach(b => b.addEventListener('click', () => {
+    $('question').value = b.dataset.q; setMobile('ask'); handleAsk(b.dataset.q);
+  }));
+  const n = scene.evalCases ? scene.evalCases.length : 45;
+  $('evalIntro').textContent = `${scene.label}场景 ${n} 条评测题，跑本地判定，不调模型。`;
+}
+function switchScene(key, askDefault = true) {
+  currentScene = key; prefs.scene = key; savePrefs();
+  kb.documents = new Map(); kb.loadSamples(key);
+  renderDocList(); renderSamples();
+  $('docNote').textContent = `${window.PAYKNOW_SCENES[key].label}场景示例已载入，都是虚构制度。`;
+  audit('切换场景', window.PAYKNOW_SCENES[key].label);
+  if (askDefault) {
+    $('question').value = window.PAYKNOW_SCENES[key].samples[0][0];
+    handleAsk($('question').value, {localOnly: true});
+  }
+}
+function download(name, text, type = 'application/json') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function effectReport() {
+  const byBehavior = {};
+  for (const h of historyLog) byBehavior[h.behavior] = (byBehavior[h.behavior] || 0) + 1;
+  const shadowDone = shadowLog.filter(x => x.verdict);
+  return {
+    generated_at: new Date().toISOString(), scene: currentScene, role: prefs.role,
+    questions: historyLog.length, by_behavior: byBehavior,
+    handoffs: handoffLog.length, bad_cases: badPool.length,
+    shadow: {total: shadowLog.length, compared: shadowDone.length,
+      agree: shadowDone.filter(x => x.verdict === 'agree').length},
+    usage: {...usage, est_cost: Math.round(usage.estTokens / 1000 * prefs.pricePer1k * 10000) / 10000,
+      price_per_1k_tokens: prefs.pricePer1k, note: '成本为按填写单价的估算，非账单'},
+    eval: lastEval ? lastEval.summary : null,
+    audit_entries: auditLog.length,
+  };
+}
+function renderReport() {
+  const r = effectReport();
+  const row = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`;
+  $('reportBody').innerHTML = `
+    <table class="report-table"><tbody>
+      ${row('场景 / 角色', `${window.PAYKNOW_SCENES[r.scene].label} / ${r.role}`)}
+      ${row('提问次数（本浏览器）', r.questions)}
+      ${row('应答 / 转人工 / 澄清', `${r.by_behavior.answer || 0} / ${r.by_behavior.handoff || 0} / ${r.by_behavior.clarify_or_handoff || 0}`)}
+      ${row('接管记录', r.handoffs)}${row('bad case 池', r.bad_cases)}
+      ${row('影子模式记录 / 已对比 / 一致', `${r.shadow.total} / ${r.shadow.compared} / ${r.shadow.agree}`)}
+      ${row('本地摘录 / 模型生成次数', `${r.usage.local} / ${r.usage.model}`)}
+      ${row('模型估算 token / 成本', `${r.usage.estTokens} / ${r.usage.est_cost}（单价 ${r.usage.price_per_1k_tokens}/1k，估算非账单）`)}
+      ${row('最近评测', r.eval ? `${r.eval.passed}/${r.eval.total}` : '还没跑')}
+    </tbody></table>
+    <h2 class="side-title">审计日志</h2>
+    <div class="mini-list">${auditLog.length ? auditLog.slice(0, 30).map(a =>
+      `<div class="mini-item"><span class="mini-q">${esc(a.action)}${a.detail ? '：' + esc(a.detail) : ''}</span>
+       <span class="mini-sub">${esc(a.time.slice(0, 19).replace('T', ' '))} · ${esc(a.role)} · ${esc(a.scene)}</span></div>`).join('')
+      : '<p class="mini-empty">暂无审计记录。</p>'}</div>`;
+}
+/* MCP 真实连接层：JSON-RPC over HTTP（Streamable HTTP 风格），未配置时本地模拟 */
+async function mcpCall(method, params) {
+  const endpoint = prefs.mcpEndpoint.trim();
+  if (!endpoint) throw new Error('未配置 MCP endpoint');
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const r = await fetch(endpoint, {method: 'POST', signal: ctrl.signal,
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: JSON.stringify({jsonrpc: '2.0', id: Date.now(), method, params: params || {}})});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if (d.error) throw new Error(d.error.message || 'MCP error');
+    return d.result;
+  } finally { clearTimeout(timer); }
+}
+function mcpResultText(result) {
+  const parts = (result?.content || []).map(c => c.text || JSON.stringify(c));
+  return parts.length ? parts.join('\n') : JSON.stringify(result, null, 2);
+}
+async function refreshMcpTools() {
+  const note = $('toolModeNote');
+  if (!prefs.mcpEndpoint.trim()) {
+    note.textContent = '未配置 MCP endpoint，下面是本地模拟，返回虚构数据。在「设置」里填 endpoint 后走真实 JSON-RPC 调用。';
+    renderTools(); return;
+  }
+  note.textContent = '正在向 MCP server 请求 tools/list …';
+  try {
+    const result = await mcpCall('tools/list');
+    const tools = result?.tools || [];
+    note.textContent = `已连接 MCP server，tools/list 返回 ${tools.length} 个工具。调用走真实 tools/call。`;
+    audit('MCP tools/list', `${tools.length} 个工具`);
+    $('toolList').innerHTML = tools.map(t => `
+      <div class="tool-card"><h3>${esc(t.name)}</h3><p>${esc(t.description || '')}</p>
+        <div class="tool-row"><input id="tool-param-${esc(t.name)}" type="text" placeholder="参数 JSON，如 {&quot;payment_id&quot;:&quot;PAY-1&quot;}" aria-label="${esc(t.name)} 参数">
+        <button class="btn btn-primary mcp-call" type="button" data-tool="${esc(t.name)}">调用</button></div>
+        <div class="tool-result" id="tool-result-${esc(t.name)}" aria-live="polite"></div></div>`).join('')
+      || '<p class="mini-empty">server 没返回工具。</p>';
+    document.querySelectorAll('.mcp-call').forEach(b => b.addEventListener('click', async () => {
+      const out = $('tool-result-' + b.dataset.tool);
+      let args = {};
+      const raw = $('tool-param-' + b.dataset.tool).value.trim();
+      try { args = raw ? JSON.parse(raw) : {}; } catch { out.textContent = '参数不是合法 JSON。'; return; }
+      if (!canEditDocs()) { out.textContent = '当前角色为只读，工具调用被权限拦下。'; audit('MCP 调用被拒', b.dataset.tool); return; }
+      out.textContent = '调用中…';
+      try {
+        const result = await mcpCall('tools/call', {name: b.dataset.tool, arguments: args});
+        out.textContent = mcpResultText(result);
+        audit('MCP tools/call', b.dataset.tool);
+      } catch (e) {
+        out.textContent = `工具调用失败（${e.message}）。已降级为纯知识回答，实时状态未知，不要编造。`;
+        audit('MCP 调用失败', `${b.dataset.tool} ${e.message}`);
+      }
+    }));
+  } catch (e) {
+    note.textContent = `MCP 连接失败（${e.message}），已降级为本地模拟。检查 endpoint 与跨域（CORS）设置。`;
+    audit('MCP 连接失败', e.message);
+    renderTools();
+  }
+}
+
+/* 顶栏与左栏控件接线 */
+$('sceneSelect').value = currentScene;
+$('roleSelect').value = prefs.role;
+$('mcpEndpoint').value = prefs.mcpEndpoint;
+$('shadowToggle').checked = prefs.shadow;
+$('routeMode').value = prefs.route;
+$('pricePer1k').value = prefs.pricePer1k;
+$('sceneSelect').addEventListener('change', e => switchScene(e.target.value));
+$('roleSelect').addEventListener('change', e => {
+  prefs.role = e.target.value; savePrefs(); audit('切换角色', prefs.role); applyRole();
+});
+$('expiryFilter').addEventListener('change', () => renderDocList());
+$('exportDataBtn').addEventListener('click', () => {
+  download(`payknow-${currentScene}-dataset.json`, JSON.stringify({
+    scene: currentScene, exported_at: new Date().toISOString(),
+    documents: [...kb.documents.entries()].map(([name, d]) => ({name, content: d.content})),
+    eval_cases: window.PAYKNOW_SCENES[currentScene].evalCases || window.PAYKNOW_EVAL_CASES}, null, 2));
+  audit('导出示例数据集', currentScene);
+});
+$('importDataInput').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    for (const d of data.documents || []) kb.addDocument(d.name, d.content);
+    audit('导入数据集', f.name); renderDocList();
+    $('docNote').textContent = '数据集已导入，只存在这个页面里。';
+  } catch (err) { $('docNote').textContent = '导入失败：' + err.message; }
+  e.target.value = '';
+});
+$('exportReportBtn').addEventListener('click', () => {
+  download('payknow-effect-report.json', JSON.stringify(effectReport(), null, 2));
+  audit('导出效果报告', currentScene);
+});
 renderTools();
 
-/* 打开即载入示例并回答默认问题，一屏看全 */
-kb.loadSamples();
-renderDocList();
+/* 打开即载入当前场景示例并回答默认问题，一屏看全 */
+kb.loadSamples(currentScene);
+renderSamples();
+applyRole();
 renderLogs();
-handleAsk($('question').value, {localOnly: true}); /* 首屏只跑本地判定，不自动调用模型花额度 */
+const hashView = location.hash.replace('#', '');
+const qParam = new URLSearchParams(location.search).get('q');
+if (qParam) $('question').value = qParam;
+handleAsk($('question').value, {localOnly: true, noShadow: true}); /* 首屏只跑本地判定，不自动调用模型花额度 */
+if (['eval', 'tools', 'report'].includes(hashView)) setView(hashView);
+if (hashView === 'eval-run') { setView('eval'); $('runEvalBtn').click(); }
+if (hashView === 'settings') openModal('settingsModal');

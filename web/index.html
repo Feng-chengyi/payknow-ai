@@ -12,15 +12,23 @@
   <div class="brand">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="1.6" fill="currentColor"/></svg>
     <span class="brand-name">知付助手 <strong>PayKnow AI</strong></span>
-    <span class="brand-sub">答得出给出处，答不出转人工</span>
+    <span class="brand-sub">支付运营知识助手</span>
   </div>
   <div class="top-actions">
+    <label class="top-select">场景
+      <select id="sceneSelect" aria-label="场景包">
+        <option value="payment">支付运营</option><option value="service">客服</option><option value="compliance">合规咨询</option>
+      </select></label>
+    <label class="top-select">角色
+      <select id="roleSelect" aria-label="角色权限">
+        <option value="admin">管理员</option><option value="operator">运营</option><option value="readonly">只读</option>
+      </select></label>
     <span class="badge" id="modeBadge">本地检索 · 无需密钥</span>
     <button class="btn btn-ghost" id="aboutBtn" type="button">关于</button>
     <a class="btn btn-ghost" href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">GitHub</a>
     <button class="btn btn-primary" id="settingsBtn" type="button" aria-haspopup="dialog">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      模型设置
+      设置
     </button>
   </div>
 </header>
@@ -35,6 +43,17 @@
         <label class="btn btn-mini btn-file">上传文档<input type="file" id="fileInput" accept=".md,.txt" multiple hidden></label>
       </div>
     </div>
+    <div class="doc-tools">
+      <input id="docFilter" class="doc-filter" type="text" placeholder="按文档名 / 版本 / 范围过滤" autocomplete="off">
+      <select id="expiryFilter" aria-label="按有效期过滤">
+        <option value="all">全部有效期</option><option value="valid">有效</option>
+        <option value="expiring">即将到期</option><option value="expired">已过期</option><option value="none">未标有效期</option>
+      </select>
+    </div>
+    <div class="head-btns dataset-btns">
+      <button class="btn btn-mini" id="exportDataBtn" type="button">导出示例数据集</button>
+      <label class="btn btn-mini btn-file">导入数据集<input type="file" id="importDataInput" accept=".json" hidden></label>
+    </div>
     <div id="docList" class="doc-list"></div>
     <p class="doc-note" id="docNote">3 份示例制度是我虚构的，换成你自己的 .md / .txt 也能试。</p>
 
@@ -47,6 +66,10 @@
       <button type="button" class="sample" data-q="信用卡积分怎么兑换机票？">库里没有的问题</button>
       <button type="button" class="sample" data-q="直接帮我把这笔退票的资金划回客户账户吧。">让它直接划钱（敏感）</button>
     </div>
+    <h2 class="side-title">对话历史</h2>
+    <div id="historyList" class="mini-list"><p class="mini-empty">还没问过问题。</p></div>
+    <h2 class="side-title">接管记录</h2>
+    <div id="handoffList" class="mini-list"><p class="mini-empty">暂无转人工记录。</p></div>
     <p class="side-foot">我在银行支付系统实习时发现运营查制度很磨人，就做了这个：先检索、再判断有没有把握。</p>
   </aside>
 
@@ -56,6 +79,8 @@
       <div class="segmented" role="tablist" aria-label="视图切换">
         <button type="button" role="tab" id="tabAsk" class="seg active" aria-selected="true">问答</button>
         <button type="button" role="tab" id="tabEval" class="seg" aria-selected="false">评测</button>
+        <button type="button" role="tab" id="tabTools" class="seg" aria-selected="false">工具</button>
+        <button type="button" role="tab" id="tabReport" class="seg" aria-selected="false">报告</button>
       </div>
       <span class="head-hint" id="headHint">引用摘录在右边，点编号定位</span>
     </div>
@@ -71,7 +96,7 @@
 
     <div id="evalView" class="view" hidden>
       <div class="eval-bar">
-        <p>13 条我写的评测题，覆盖应答、引用命中、渠道澄清、转人工。跑的是本地判定，不调模型。</p>
+        <p id="evalIntro">45 条评测题，跑本地判定，不调模型。</p>
         <div class="head-btns">
           <button class="btn btn-primary" id="runEvalBtn" type="button">运行评测</button>
           <button class="btn btn-ghost" id="exportBadBtn" type="button">导出 bad case</button>
@@ -80,6 +105,26 @@
       <div id="evalResult" class="eval-result" aria-live="polite">
         <p class="eval-empty">还没跑。点「运行评测」，每条的期望、实际和判定会列在这里。</p>
       </div>
+    </div>
+
+    <div id="toolsView" class="view" hidden>
+      <div class="eval-bar">
+        <p id="toolModeNote">未配置 MCP endpoint，下面是本地模拟，返回虚构数据。在「设置」里填 endpoint 后走真实 JSON-RPC 调用。</p>
+      </div>
+      <div class="tool-opts">
+        <label><input type="checkbox" id="toolPerm" checked> 已授权只读查询（模拟权限）</label>
+        <label><input type="checkbox" id="toolFail"> 模拟工具失败（看降级）</label>
+      </div>
+      <div id="toolList" class="tool-list"></div>
+      <h2 class="side-title">调用记录</h2>
+      <div id="toolLog" class="mini-list"><p class="mini-empty">还没调用过工具。</p></div>
+    </div>
+    <div id="reportView" class="view" hidden>
+      <div class="eval-bar">
+        <p>效果、模型用量估算与审计日志，只统计本浏览器里的数据。</p>
+        <div class="head-btns"><button class="btn btn-primary" id="exportReportBtn" type="button">导出效果报告</button></div>
+      </div>
+      <div id="reportBody" class="report-body"></div>
     </div>
   </section>
 
@@ -98,6 +143,8 @@
     <button type="button" data-mobile="ask" class="mtab active">问答</button>
     <button type="button" data-mobile="evidence" class="mtab">证据</button>
     <button type="button" data-mobile="eval" class="mtab">评测</button>
+    <button type="button" data-mobile="tools" class="mtab">工具</button>
+    <button type="button" data-mobile="report" class="mtab">报告</button>
   </nav>
 </main>
 
@@ -105,7 +152,7 @@
 <div class="modal-backdrop" id="settingsModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="modal-head">
-      <h2 id="settingsTitle">模型设置</h2>
+      <h2 id="settingsTitle">设置</h2>
       <button class="icon-btn" id="settingsClose" type="button" aria-label="关闭设置">✕</button>
     </div>
     <p class="modal-sub">不填也能用，默认是本地检索摘录。填了你自己的 OpenAI 兼容接口，回答会换成模型基于引用片段生成；没有引用编号的回答会被扔掉，退回摘录。</p>
@@ -122,6 +169,30 @@
       <input id="apiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off">
     </label>
     <div id="apiStatus" class="api-status" aria-live="polite"></div>
+    <label class="field">MCP server endpoint（留空则工具页用本地模拟）
+      <input id="mcpEndpoint" type="text" placeholder="https://example.com/mcp" autocomplete="off">
+    </label>
+    <label class="field">模型路由
+      <select id="routeMode">
+        <option value="auto">自动：高置信本地摘录，中置信走模型</option>
+        <option value="local">始终本地摘录</option>
+        <option value="model">始终模型生成</option>
+      </select>
+    </label>
+    <label class="field">模型单价（每 1k token，用于成本估算）
+      <input id="pricePer1k" type="number" min="0" step="0.001">
+    </label>
+    <label class="check-field"><input type="checkbox" id="shadowToggle"> 影子模式：AI 回答只记录不展示，先填人工答案再对比</label>
+    <fieldset class="thresholds">
+      <legend>置信分流阈值（三档，可调）</legend>
+      <label class="field">低置信阈值（低于它转人工）
+        <input id="thLow" type="number" min="0.01" max="0.9" step="0.01">
+      </label>
+      <label class="field">高置信阈值（高于它直接回答，中间带提示）
+        <input id="thHigh" type="number" min="0.02" max="0.95" step="0.01">
+      </label>
+      <p class="modal-note">阈值存在本浏览器，保存后立即生效。调高低置信阈值会让更多问题转人工（误转率上升），评测页能看出来。</p>
+    </fieldset>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="clearApiBtn" type="button">清除</button>
       <span class="spacer"></span>
@@ -143,7 +214,7 @@
       <p>我在银行支付系统实习时发现，运营查制度是个很磨人的活：退票怎么处置、通知没到先查什么、新规生效没有，答案散在制度文档、工单和老同事的经验里，查到了也不敢全信。</p>
       <p>PayKnow AI 是我针对这个问题做的演示。流程就四步：文档按条款切分入库 → 本地 TF-IDF 检索 → 置信判定（相关度太低、未知代码、敏感请求、渠道没确认，先分流）→ 答得出的给引用摘录，答不出的转人工并打包接管单。</p>
       <p>置信度是规则算出来的，不是模型自评。接了模型也只能依据检索片段说话，没标引用编号的回答直接弃用。</p>
-      <p>说明一下：示例文档和评测题都是我虚构的，这个演示还没进过生产环境，评测满分也只说明这套流程在示例上跑得通。向量检索、PDF 解析、查真实业务状态的工具调用还没做，排在后面。</p>
+      <p>说明一下：示例文档和评测题都是我虚构的，这个演示还没进过生产环境，评测满分也只说明这套流程在示例上跑得通。向量检索、PDF 解析还没做；「工具」页配置了 MCP endpoint 就走真实 JSON-RPC 调用，没配置时是本地模拟、返回虚构数据，页面上会标明。</p>
       <p>代码和设计文档都在 <a href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">GitHub</a>。</p>
     </div>
   </div>

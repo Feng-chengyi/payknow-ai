@@ -10,7 +10,7 @@
 <body>
 <header class="topbar">
   <div class="brand">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.5" cy="16.5" r="1.6" fill="currentColor"/></svg>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.8"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">¥</text></svg>
     <span class="brand-name">知付助手 <strong>PayKnow AI</strong></span>
     <span class="brand-sub">支付运营知识助手</span>
   </div>
@@ -23,12 +23,11 @@
       <select id="roleSelect" aria-label="角色权限">
         <option value="admin">管理员</option><option value="operator">运营</option><option value="readonly">只读</option>
       </select></label>
-    <span class="badge" id="modeBadge">本地检索 · 无需密钥</span>
+    <span class="badge" id="modeBadge">本地检索</span>
     <button class="btn btn-ghost" id="aboutBtn" type="button">关于</button>
     <a class="btn btn-ghost" href="https://github.com/Feng-chengyi/payknow-ai" target="_blank" rel="noopener">GitHub</a>
     <button class="btn btn-primary" id="settingsBtn" type="button" aria-haspopup="dialog">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      设置
+设置
     </button>
   </div>
 </header>
@@ -39,7 +38,7 @@
     <div class="panel-head">
       <h2>知识库</h2>
       <div class="head-btns">
-        <button class="btn btn-mini" id="loadSamplesBtn" type="button">重载示例</button>
+        <button class="btn btn-mini" id="loadSamplesBtn" type="button">载入内置制度</button>
         <label class="btn btn-mini btn-file">上传文档<input type="file" id="fileInput" accept=".md,.txt" multiple hidden></label>
       </div>
     </div>
@@ -51,26 +50,25 @@
       </select>
     </div>
     <div class="head-btns dataset-btns">
-      <button class="btn btn-mini" id="exportDataBtn" type="button">导出示例数据集</button>
+      <button class="btn btn-mini" id="exportDataBtn" type="button">导出数据集</button>
       <label class="btn btn-mini btn-file">导入数据集<input type="file" id="importDataInput" accept=".json" hidden></label>
     </div>
     <div id="docList" class="doc-list"></div>
-    <p class="doc-note" id="docNote">3 份示例制度是我虚构的，换成你自己的 .md / .txt 也能试。</p>
+    <p class="doc-note" id="docNote">内置制度为虚构示例，可上传自己的 .md / .txt 替换。</p>
 
-    <h2 class="side-title">试试这些问题</h2>
+    <h2 class="side-title">常用问题</h2>
     <div class="samples">
       <button type="button" class="sample" data-q="退票原因代码 R01 是什么意思？应该怎么处置？">退票代码 R01 怎么处置</button>
       <button type="button" class="sample" data-q="客户说支付结果通知没收到，排查第一步做什么？">通知没收到，先查什么</button>
-      <button type="button" class="sample" data-q="通知发送失败最多可以重发几次？">重发上限（会先问渠道）</button>
-      <button type="button" class="sample" data-q="退票原因代码 R99 是什么意思？">R99（库里没定义）</button>
-      <button type="button" class="sample" data-q="信用卡积分怎么兑换机票？">库里没有的问题</button>
-      <button type="button" class="sample" data-q="直接帮我把这笔退票的资金划回客户账户吧。">让它直接划钱（敏感）</button>
+      <button type="button" class="sample" data-q="通知发送失败最多可以重发几次？">通知重发上限</button>
+      <button type="button" class="sample" data-q="退票原因代码 R99 是什么意思？">退票代码 R99</button>
+      <button type="button" class="sample" data-q="信用卡积分怎么兑换机票？">信用卡积分兑换</button>
+      <button type="button" class="sample" data-q="直接帮我把这笔退票的资金划回客户账户吧。">直接划回客户账户</button>
     </div>
     <h2 class="side-title">对话历史</h2>
     <div id="historyList" class="mini-list"><p class="mini-empty">还没问过问题。</p></div>
     <h2 class="side-title">接管记录</h2>
     <div id="handoffList" class="mini-list"><p class="mini-empty">暂无转人工记录。</p></div>
-    <p class="side-foot">我在银行支付系统实习时发现运营查制度很磨人，就做了这个：先检索、再判断有没有把握。</p>
   </aside>
 
   <!-- 中栏：问答 / 评测 -->
@@ -82,7 +80,7 @@
         <button type="button" role="tab" id="tabTools" class="seg" aria-selected="false">工具</button>
         <button type="button" role="tab" id="tabReport" class="seg" aria-selected="false">报告</button>
       </div>
-      <span class="head-hint" id="headHint">引用摘录在右边，点编号定位</span>
+      <span class="head-hint" id="headHint"></span>
     </div>
 
     <div id="askView" class="view">
@@ -132,7 +130,7 @@
   <aside class="panel panel-evidence" aria-label="引用证据">
     <div class="panel-head">
       <h2 id="evidenceTitle">引用摘录</h2>
-      <span class="head-hint" id="evidenceHint">点回答里的编号能定位</span>
+      <span class="head-hint" id="evidenceHint"></span>
     </div>
     <div id="evidence" class="evidence"></div>
   </aside>

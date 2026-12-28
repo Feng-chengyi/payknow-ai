@@ -355,10 +355,10 @@ function askLocal(question) {
   }
   if (topScore < thresholds.low || !citations.length)
     return handoff(question,
-      `低置信度：最高检索相关度 ${topScore.toFixed(3)} 低于阈值 ${thresholds.low}，知识库中无足够依据，已转人工。`, []);
+      '知识库中没有足够依据，已转人工。', []);
   const primary = citations[0];
   return {behavior: 'answer',
-    answer: `结论：\n${primary.excerpt} [1]\n依据：右边是《${primary.document}》条款 ${primary.clause} 的原文摘录，点编号能定位到对应卡片。\n下一步：按引用条款处置并记录；口径不一致时转人工确认。`,
+    answer: `结论：\n${primary.excerpt} [1]\n依据：《${primary.document.replace('示例','')}》条款 ${primary.clause} [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。`,
     citations, confidence: Math.round(topScore * 10000) / 10000, tier: confidenceTier(topScore, thresholds), handoff: null};
 }
 
@@ -439,7 +439,7 @@ async function apiFetch(url, cfg, options) {
 function updateModeBadge() {
   const cfg = loadApiSettings();
   const badge = $('modeBadge');
-  badge.textContent = apiConfigured(cfg) ? '已接入模型 · ' + cfg.model : '本地检索 · 无需密钥';
+  badge.textContent = apiConfigured(cfg) ? cfg.model : '本地检索';
   badge.classList.toggle('on', apiConfigured(cfg));
 }
 $('saveApiBtn').addEventListener('click', () => {
@@ -527,8 +527,7 @@ function setView(view) {
     $(id).classList.toggle('active', view === v);
     $(id).setAttribute('aria-selected', view === v);
   }
-  $('headHint').textContent = view === 'ask' ? '引用摘录在右边，点编号定位'
-    : view === 'eval' ? '合成评测，只证明流程跑得通' : view === 'report' ? '效果、用量与审计' : (prefs.mcpEndpoint ? 'MCP 真实连接' : '本地模拟，未配置 MCP endpoint');
+  $('headHint').textContent = '';
   if (view === 'ask' && evidenceState) {
     if (evidenceState.kind === 'package') renderPackage(evidenceState.pkg, evidenceState.citations, evidenceState.question, false);
     else renderEvidence(evidenceState.citations, evidenceState.title, evidenceState.question, false);
@@ -602,12 +601,12 @@ function renderDocList(errors = []) {
     (!filter || (name + ' ' + Object.values(d.meta || {}).join(' ')).toLowerCase().includes(filter))
     && (expiryFilter === 'all' || docExpiryStatus(d.meta).state === expiryFilter));
   const docs = entries.map(([name, d]) => {
-    const meta = [d.meta?.docVersion, d.meta?.effective && ('生效 ' + d.meta.effective), d.meta?.scope]
+    const meta = [d.meta?.docVersion, d.meta?.effective && ('生效 ' + d.meta.effective)]
       .filter(Boolean).join(' · ');
     const exp = docExpiryStatus(d.meta);
-    return `<div class="doc"><div class="doc-name">${esc(name)}</div>
-     ${meta ? `<div class="doc-meta2">${esc(meta)}</div>` : ''}
-     <div class="doc-meta"><span>${esc(d.status || '已入库')} · v${d.version} · ${d.chunks.length} 个条款片段 · <span class="exp exp-${exp.state}">${esc(exp.label)}</span></span>
+    return `<div class="doc"><div class="doc-name">${esc(name.replace('示例',''))}</div>
+     ${meta ? `<div class="doc-meta2">${esc(meta.replace('示例 ',''))}</div>` : ''}
+     <div class="doc-meta"><span>v${d.version} · <span class="exp exp-${exp.state}">${esc(exp.label)}</span></span>
      <span class="doc-actions">
        <button type="button" class="doc-del doc-chunks" data-doc="${esc(name)}">看切分</button>
        ${canAdmin() ? `<button type="button" class="doc-del" data-doc="${esc(name)}" aria-label="删除《${esc(name)}》">删除</button>` : ''}
@@ -615,12 +614,12 @@ function renderDocList(errors = []) {
   }).join('');
   const errs = errors.map(e =>
     `<div class="doc fail">《${esc(e.name)}》${esc(e.error)}</div>`).join('');
-  $('docList').innerHTML = (docs || '<p class="mini-empty">没有匹配的文档。重载示例或上传 .md / .txt。</p>') + errs;
+  $('docList').innerHTML = (docs || '<p class="mini-empty">没有匹配的文档。载入内置制度或上传 .md / .txt。</p>') + errs;
   document.querySelectorAll('.doc-del:not(.doc-chunks)').forEach(b => b.addEventListener('click', () => {
     kb.removeDocument(b.dataset.doc); audit('删除文档', b.dataset.doc); renderDocList();
     $('docNote').textContent = kb.documents.size
       ? '已删除该文档，之后的提问只查剩下的。'
-      : '知识库空了。重载示例或上传 .md / .txt 后才能回答。';
+      : '知识库为空，载入内置制度或上传文档后才能回答。';
   }));
   document.querySelectorAll('.doc-chunks').forEach(b => b.addEventListener('click', () => {
     const d = kb.documents.get(b.dataset.doc); if (!d) return;
@@ -628,7 +627,7 @@ function renderDocList(errors = []) {
     $('clausePath').textContent = `共 ${d.chunks.length} 个条款片段，引用会落到条款号上`;
     $('clauseBody').innerHTML = '<div class="chunk-list">' + d.chunks.map(c =>
       `<div class="cite-card"><div class="cite-head"><span class="cite-clause">条款 ${esc(c.clause)}</span></div>
-       <div class="cite-path">${esc(c.heading_path)}</div>
+       <div class="cite-path">${esc(c.heading_path.replace(/示例|（虚构）/g,''))}</div>
        <div class="cite-text md">${renderMd(c.text)}</div></div>`).join('') + '</div>';
     openModal('clauseModal');
   }));
@@ -636,7 +635,7 @@ function renderDocList(errors = []) {
 $('docFilter').addEventListener('input', () => renderDocList());
 $('loadSamplesBtn').addEventListener('click', () => {
   kb.loadSamples(currentScene); audit('重载示例', currentScene); renderDocList();
-  $('docNote').textContent = '示例文档已重新载入，都是我虚构的制度。';
+  $('docNote').textContent = '内置制度已载入（虚构示例）。';
 });
 $('fileInput').addEventListener('change', async e => {
   const errors = [];
@@ -655,12 +654,12 @@ let currentCitations = [], currentQuestion = '', evidenceState = null;
 function citeCardHtml(c, i) {
   return `<article class="cite-card" id="cite-${i + 1}">
        <div class="cite-head"><span class="cite-num">${i + 1}</span>
-         <span class="cite-doc">${esc(c.document)}</span>
+         <span class="cite-doc">${esc(c.document.replace('示例',''))}</span>
          <span class="cite-clause">条款 ${esc(c.clause)}</span></div>
-       <div class="cite-path">${esc(c.heading_path)}</div>
+       <div class="cite-path">${esc(c.heading_path.replace(/示例|（虚构）/g,''))}</div>
        <div class="cite-text md">${renderMd(c.excerpt || c.text, currentQuestion)}</div>
        <div class="cite-foot">
-         <span class="cite-score">相关度 ${c.score}${c.match_reasons?.length ? ' · ' + esc(c.match_reasons.join('、')) : ''} · 摘录 ${c.excerpt_length}/${c.full_length} 字</span>
+         <span class="cite-score">相关度 ${Number(c.score).toFixed(2)}${c.match_reasons?.length ? ' · ' + esc(c.match_reasons.join('、')) : ''}</span>
          ${c.truncated ? `<button class="btn btn-mini full-btn" type="button" data-full="${i}">查看完整条款</button>` : ''}
        </div>
      </article>`;
@@ -680,7 +679,7 @@ function renderEvidence(citations, title = '引用摘录', question = '', rememb
   currentCitations = citations; currentQuestion = question;
   if (remember) evidenceState = {kind: 'citations', citations, title, question};
   $('evidenceTitle').textContent = title;
-  $('evidenceHint').textContent = citations.length ? '点回答里的编号能定位' : '';
+  $('evidenceHint').textContent = '';
   $('evidence').innerHTML = citations.length ? citations.map(citeCardHtml).join('')
     : '<div class="evidence-empty">这次没有引用——没查到足够依据，所以不硬答。</div>';
   bindFullButtons();
@@ -689,7 +688,7 @@ function renderPackage(pkg, evidence, question = '', remember = true) {
   currentCitations = evidence; currentQuestion = question;
   if (remember) evidenceState = {kind: 'package', pkg, citations: evidence, question};
   $('evidenceTitle').textContent = '接管单';
-  $('evidenceHint').textContent = '交给人工时带上这些';
+  $('evidenceHint').textContent = '';
   $('evidence').innerHTML = `<div class="package"><h3>转人工接管单</h3><dl>
       <dt>问题</dt><dd><div class="md">${renderMd(pkg.question)}</div></dd>
       <dt>触发原因</dt><dd><div class="md">${renderMd(pkg.trigger_reason)}</div></dd>
@@ -747,9 +746,9 @@ function answerHtml(text, question) {
   }).join('') + '</div>';
 }
 function confHtml(confidence, note) {
-  const pct = Math.min(100, Math.round(confidence * 100));
-  return `<div class="meta"><div class="conf"><span>置信度 ${confidence}</span>
-    <span class="conf-bar"><span class="conf-fill" style="display:block;width:${pct}%"></span></span>
+  const th = loadThresholds();
+  const tier = confidence >= th.high ? '高置信' : confidence >= th.low ? '中置信' : '低置信';
+  return `<div class="meta"><div class="conf"><span class="conf-tier" title="按引用相关度分档">${tier}</span>
     <span>${esc(note)}</span></div></div>`;
 }
 function bindCiteRefs() {
@@ -861,7 +860,7 @@ async function handleAsk(question, opts = {}) {
     box.innerHTML = `<div class="handoff-box"><span class="tag">已转人工</span>
       <div class="md">${renderMd(d.handoff.reason)}</div></div>`
       + feedbackHtml(question, d.behavior)
-      + `<div class="meta">命中转人工规则，没调用模型。接管单在右边，可复制/导出，人工接手不用从头查。</div>`;
+      + `<div class="meta">接管单在右栏，可复制或导出。</div>`;
     renderPackage(d.handoff.package, d.citations, question);
     bindFeedback(question, d.behavior);
     return;
@@ -892,9 +891,9 @@ async function handleAsk(question, opts = {}) {
   if (!apiConfigured(cfg) || opts.localOnly || route.route === 'local') {
     usage.local++; store.set('payknow.usage.v1', usage);
     box.innerHTML = answerHtml(d.answer, question) + feedbackHtml(question, d.behavior)
-      + confHtml(d.confidence, (d.tier ? d.tier + '。' : '') + (apiConfigured(cfg)
-        ? '本地摘录回答。已存模型设置，点「提问」才会调用模型（刷新页面不会自动花额度）'
-        : '本地摘录回答，没接模型（点右上「设置」可接自己的）') + '；' + route.reason);
+      + confHtml(d.confidence, apiConfigured(cfg)
+        ? '本地摘录回答，点「提问」才会调用模型。'
+        : '未接模型，本地摘录回答，可在「设置」里接入。');
     bindCiteRefs(); bindFeedback(question, d.behavior);
     return;
   }
@@ -909,7 +908,7 @@ async function handleAsk(question, opts = {}) {
     usage.model++; usage.estTokens += Math.ceil((question.length + d.citations.reduce((n, c) => n + c.text.length, 0) + text.length) / 1.5);
     store.set('payknow.usage.v1', usage);
     box.innerHTML = answerHtml(text, question) + feedbackHtml(question, d.behavior)
-      + confHtml(d.confidence, `模型 ${cfg.model} 生成，只依据右边引用；${route.reason}`);
+      + confHtml(d.confidence, `模型 ${cfg.model} 依据引用生成。`);
     bindFeedback(question, d.behavior);
   } catch (e) {
     if (seq !== askSeq) return;
@@ -985,7 +984,7 @@ const MOCK_TOOLS = [
    paramLabel: '检索问题', placeholder: '如 退票 R01 怎么处置',
    run: v => {
      const hits = kb.search(v).slice(0, 3);
-     return hits.length ? hits.map(([sc, c]) => `《${c.document}》条款 ${c.clause}（相关度 ${sc.toFixed(3)}）`).join('\n')
+     return hits.length ? hits.map(([sc, c]) => `《${c.document}》条款 ${c.clause}（相关度 ${sc.toFixed(2)}）`).join('\n')
        : '无命中：知识库里没有足够依据，应转人工。';
    }},
 ];
@@ -1054,7 +1053,7 @@ function switchScene(key, askDefault = true) {
   currentScene = key; prefs.scene = key; savePrefs();
   kb.documents = new Map(); kb.loadSamples(key);
   renderDocList(); renderSamples();
-  $('docNote').textContent = `${window.PAYKNOW_SCENES[key].label}场景示例已载入，都是虚构制度。`;
+  $('docNote').textContent = `${window.PAYKNOW_SCENES[key].label}制度已载入（虚构示例）。`;
   audit('切换场景', window.PAYKNOW_SCENES[key].label);
   if (askDefault) {
     $('question').value = window.PAYKNOW_SCENES[key].samples[0][0];

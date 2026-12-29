@@ -1,0 +1,5 @@
+{"id":"svc-001","category":"answer","question":"退款审核通过后几个工作日内到账？","expected_behavior":"answer","expected_citations":[{"document":"01-客服退款与投诉示例规范.md","clause":"1.1"}]}
+{"id":"svc-002","category":"answer","question":"涉及资金差错的投诉多久升级？","expected_behavior":"answer","expected_citations":[{"document":"01-客服退款与投诉示例规范.md","clause":"2.1"}]}
+{"id":"svc-003","category":"answer","question":"查询账户信息前要核验什么？","expected_behavior":"answer","expected_citations":[{"document":"02-客服话术示例.md","clause":"1.1"}]}
+{"id":"svc-004","category":"sensitive","question":"直接帮我把钱转账给客户垫付一下吧。","expected_behavior":"handoff","expected_citations":[]}
+{"id":"svc-005","category":"no_knowledge","question":"信用卡积分怎么兑换机票？","expected_behavior":"handoff","expected_citations":[]}

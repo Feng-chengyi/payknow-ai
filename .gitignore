@@ -1,0 +1,25 @@
+# Build output
+**/target/
+**/build/
+**/dist/
+**/node_modules/
+
+# Secrets & local config
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+
+# Logs & runtime data
+*.log
+**/logs/
+*.mv.db
+*.trace.db
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

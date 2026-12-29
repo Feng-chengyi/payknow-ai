@@ -1,0 +1,245 @@
+{
+  "baseline_now": "2026-12-21T16:00:00.000Z",
+  "generator": "server/scripts/generate_golden.js",
+  "fixed": {
+    "currentScene": "payment",
+    "thresholds": {
+      "low": 0.1,
+      "high": 0.35
+    },
+    "now": "2026-12-21T16:00:00.000Z"
+  },
+  "comparison_spec": {
+    "exact_equality": [
+      "behavior",
+      "answer",
+      "tier",
+      "summary.note",
+      "bad_cases",
+      "citations[].document",
+      "citations[].clause",
+      "citations[].heading_path",
+      "citations[].text",
+      "citations[].excerpt",
+      "citations[].excerpt_length",
+      "citations[].full_length",
+      "citations[].truncated",
+      "citations[].match_reasons",
+      "handoff.reason",
+      "handoff.package.question",
+      "handoff.package.trigger_reason",
+      "handoff.package.evidence",
+      "handoff.package.suggested_checks",
+      "rows[].id",
+      "rows[].category",
+      "rows[].expected_behavior",
+      "rows[].actual_behavior",
+      "rows[].citation_hit",
+      "rows[].passed",
+      "rows[].expected_citations",
+      "rows[].actual_citations",
+      "chunks[].document",
+      "chunks[].heading_path",
+      "chunks[].clause",
+      "chunks[].text",
+      "expiry[].result.state",
+      "expiry[].result.label",
+      "expiry[].result.days"
+    ],
+    "float_tolerance": {
+      "abs_max": 0.0001,
+      "fields": [
+        "citations[].score",
+        "confidence",
+        "rows[].confidence",
+        "summary.pass_rate",
+        "summary.answer_pass_rate",
+        "summary.handoff_recall",
+        "summary.citation_hit_rate",
+        "summary.false_handoff_rate",
+        "summary.by_category[*].pass_rate"
+      ],
+      "note": "Java 若同样 round4 应精确相等；1e-4 仅容忍 IEEE-754 末位差异，禁止放宽到 0.01 以掩盖 0.10/0.35 阈值边界漂移。"
+    },
+    "zero_tolerance": [
+      "topK 与 citations 数组顺序必须完全一致",
+      "citations[].match_reasons 数组顺序必须完全一致",
+      "citation_hit 的 null 与 false 必须严格区分（无期望引用为 null，有期望引用未命中为 false）",
+      "handoff 与 clarify_or_handoff 结果不含 tier 字段；handoff.confidence 必须等于 0",
+      "summary.note 必须逐字相等"
+    ]
+  },
+  "local_checks": {
+    "passed": 18,
+    "total": 18,
+    "checks": [
+      {
+        "id": 1,
+        "name": "评测集 45 条",
+        "passed": true
+      },
+      {
+        "id": 2,
+        "name": "评测全过 45/45",
+        "passed": true
+      },
+      {
+        "id": 3,
+        "name": "转人工召回 100%",
+        "passed": true
+      },
+      {
+        "id": 4,
+        "name": "误转率 0",
+        "passed": true
+      },
+      {
+        "id": 5,
+        "name": "类别指标齐全",
+        "passed": true
+      },
+      {
+        "id": 6,
+        "name": "引用命中 32/32",
+        "passed": true
+      },
+      {
+        "id": 7,
+        "name": "转人工 18/18",
+        "passed": true
+      },
+      {
+        "id": 8,
+        "name": "敏感拦截 8/8",
+        "passed": true
+      },
+      {
+        "id": 9,
+        "name": "未知代码 X12 转人工且证据为未定义条款",
+        "passed": true
+      },
+      {
+        "id": 10,
+        "name": "敏感请求转人工",
+        "passed": true
+      },
+      {
+        "id": 11,
+        "name": "无知识问题转人工",
+        "passed": true
+      },
+      {
+        "id": 12,
+        "name": "渠道未确认先澄清",
+        "passed": true
+      },
+      {
+        "id": 13,
+        "name": "条款号精确命中排第一",
+        "passed": true
+      },
+      {
+        "id": 14,
+        "name": "切分保留条款号",
+        "passed": true
+      },
+      {
+        "id": 15,
+        "name": "置信三档",
+        "passed": true
+      },
+      {
+        "id": 16,
+        "name": "文档元数据解析",
+        "passed": true
+      },
+      {
+        "id": 17,
+        "name": "有效期状态判定",
+        "passed": true
+      },
+      {
+        "id": 18,
+        "name": "模型路由：高置信走本地、中置信走模型",
+        "passed": true
+      }
+    ]
+  },
+  "metric_checks": [
+    {
+      "id": 19,
+      "name": "客服场景包可答退款时限",
+      "passed": true
+    },
+    {
+      "id": 20,
+      "name": "合规场景包可答报告时限",
+      "passed": true
+    },
+    {
+      "id": 21,
+      "name": "合规场景含已过期文档可识别",
+      "passed": true
+    }
+  ],
+  "eval_summary": {
+    "by_category": {
+      "answer": {
+        "total": 13,
+        "passed": 13,
+        "pass_rate": 1
+      },
+      "citation": {
+        "total": 5,
+        "passed": 5,
+        "pass_rate": 1
+      },
+      "conflict_or_expired": {
+        "total": 9,
+        "passed": 9,
+        "pass_rate": 1
+      },
+      "handoff_no_knowledge": {
+        "total": 6,
+        "passed": 6,
+        "pass_rate": 1
+      },
+      "handoff_sensitive": {
+        "total": 8,
+        "passed": 8,
+        "pass_rate": 1
+      },
+      "unknown_code": {
+        "total": 4,
+        "passed": 4,
+        "pass_rate": 1
+      }
+    },
+    "total": 45,
+    "passed": 45,
+    "pass_rate": 1,
+    "answer_pass_rate": 1,
+    "handoff_recall": 1,
+    "citation_hit_rate": 1,
+    "false_handoff_rate": 0,
+    "note": "判定口径：行为与期望一致且（有期望引用时）至少命中一条期望引用；结论为原文摘录，正确性由引用命中间接保证。合成评测集，非真实业务指标。"
+  },
+  "data_js_vs_jsonl": {
+    "deep_equal": true,
+    "cases": 45
+  },
+  "source_sha256": {
+    "web/app.js": "21fcf84d7fd2c2c5e00091358f9e0dc37a6e17c38d1f1e225799d1e618f451c7",
+    "web/data.js": "c3d8d5409e6e92046621e46c528b3ea1b66f14f0f8276c75ea72112e8fb09480",
+    "eval/sample-eval-set.jsonl": "4054a8b6d01d5f84cd6734885ae145f1f299f32144b6bb77c2b511c6989e022e",
+    "tests/local.test.js": "3ce6b6e799347862e0f5092f57e049e004dd7c2eedb9dfcabe80c4f7730affa1"
+  },
+  "golden_sha256": {
+    "eval-payment.json": "10d0d1c49dec846e3fed18bb5163b3b66f7a23ca72612a109585f847e542c483",
+    "ask-payment.json": "cf1fcf3f6d510d9f861d8d1477a40e79249cb95cc99c717a8d2ec512ec6f514f",
+    "chunks-payment.json": "e12f30602bbe913d571d9dbcb1f3eb7b3d5e5ce33111a3e7ed281bb35a9a6a76",
+    "expiry.json": "55c85ee98d488bf42ac32caff5c59c6c986af08d3716691f4e9ade5b6c94dc48"
+  },
+  "generation_command": "node server/scripts/generate_golden.js",
+  "sha256_note": "golden_sha256 是各黄金 JSON 文件（含末尾换行）的 UTF-8 SHA-256；比对时先校验本文件 source_sha256 与当前 web/ 源文件一致，防止基准过期。"
+}

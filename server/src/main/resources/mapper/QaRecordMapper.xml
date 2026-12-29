@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.payknow.server.mapper.QaRecordMapper">
+
+    <resultMap id="qaRecordResult" type="com.payknow.server.entity.QaRecordEntity">
+        <id property="id" column="id"/>
+        <result property="question" column="question"/>
+        <result property="behavior" column="behavior"/>
+        <result property="answer" column="answer"/>
+        <result property="confidence" column="confidence"/>
+        <result property="tier" column="tier"/>
+        <result property="citationsJson" column="citations_json"/>
+        <result property="handoffJson" column="handoff_json"/>
+        <result property="route" column="route"/>
+        <result property="modelName" column="model_name"/>
+        <result property="promptTokens" column="prompt_tokens"/>
+        <result property="completionTokens" column="completion_tokens"/>
+        <result property="totalTokens" column="total_tokens"/>
+        <result property="estimatedTokens" column="estimated_tokens"/>
+        <result property="modelDurationMs" column="model_duration_ms"/>
+        <result property="modelStatus" column="model_status"/>
+        <result property="fallbackReason" column="fallback_reason"/>
+        <result property="userId" column="user_id"/>
+        <result property="role" column="role"/>
+        <result property="scene" column="scene"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="qaRecordColumns">
+        id, question, behavior, answer, confidence, tier, citations_json, handoff_json,
+        route, model_name, prompt_tokens, completion_tokens, total_tokens, estimated_tokens,
+        model_duration_ms, model_status, fallback_reason, user_id, role, scene, created_at
+    </sql>
+
+    <insert id="insert" parameterType="com.payknow.server.entity.QaRecordEntity"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO qa_records (question, behavior, answer, confidence, tier, citations_json, handoff_json,
+                                route, model_name, prompt_tokens, completion_tokens, total_tokens, estimated_tokens,
+                                model_duration_ms, model_status, fallback_reason, user_id, role, scene, created_at)
+        VALUES (#{question}, #{behavior}, #{answer}, #{confidence}, #{tier}, #{citationsJson}, #{handoffJson},
+                #{route}, #{modelName}, #{promptTokens}, #{completionTokens}, #{totalTokens}, #{estimatedTokens},
+                #{modelDurationMs}, #{modelStatus}, #{fallbackReason}, #{userId}, #{role}, #{scene}, #{createdAt})
+    </insert>
+
+    <select id="findById" resultMap="qaRecordResult">
+        SELECT <include refid="qaRecordColumns"/> FROM qa_records WHERE id = #{id}
+    </select>
+
+    <select id="findRecent" resultMap="qaRecordResult">
+        SELECT <include refid="qaRecordColumns"/> FROM qa_records ORDER BY id DESC LIMIT #{limit}
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM qa_records
+    </select>
+
+    <select id="findByUser" resultMap="qaRecordResult">
+        SELECT <include refid="qaRecordColumns"/> FROM qa_records
+        WHERE user_id = #{userId} ORDER BY id DESC LIMIT #{limit}
+    </select>
+
+    <select id="countByModelStatus" resultType="int">
+        SELECT COUNT(*) FROM qa_records WHERE model_status = #{modelStatus}
+    </select>
+</mapper>

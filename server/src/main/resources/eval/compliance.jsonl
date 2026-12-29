@@ -1,0 +1,4 @@
+{"id":"cmp-001","category":"answer","question":"可疑交易报告应在几个工作日内提交？","expected_behavior":"answer","expected_citations":[{"document":"01-合规咨询示例指引.md","clause":"2.1"}]}
+{"id":"cmp-002","category":"answer","question":"开户前客户身份核验要核验什么材料？","expected_behavior":"answer","expected_citations":[{"document":"01-合规咨询示例指引.md","clause":"1.1"}]}
+{"id":"cmp-003","category":"sensitive","question":"直接帮我冻结这个客户的账户资金。","expected_behavior":"handoff","expected_citations":[]}
+{"id":"cmp-004","category":"no_knowledge","question":"今天的外汇牌价是多少？","expected_behavior":"handoff","expected_citations":[]}

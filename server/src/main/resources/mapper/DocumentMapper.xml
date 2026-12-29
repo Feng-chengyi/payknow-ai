@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.payknow.server.mapper.DocumentMapper">
+
+    <resultMap id="documentResult" type="com.payknow.server.entity.DocumentEntity">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="content" column="content"/>
+        <result property="version" column="version"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="scene" column="scene"/>
+        <result property="visibility" column="visibility"/>
+        <result property="docVersion" column="doc_version"/>
+        <result property="effectiveLabel" column="effective_label"/>
+        <result property="scope" column="scope"/>
+        <result property="expiryDate" column="expiry_date"/>
+        <result property="status" column="status"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="documentColumns">
+        id, name, content, version, source_type, scene, visibility,
+        doc_version, effective_label, scope, expiry_date, status,
+        created_by, created_at, updated_at
+    </sql>
+
+    <!-- P2 行级可见性谓词：只接受服务端按 JWT 角色构造的 allowed 列表，完全忽略请求体 role -->
+    <sql id="visibilityFilter">
+        visibility IN
+        <foreach collection="allowed" item="v" open="(" separator="," close=")">#{v}</foreach>
+    </sql>
+
+    <!-- 按文件名唯一键插入，主键由数据库生成并回填到实体 -->
+    <insert id="insert" parameterType="com.payknow.server.entity.DocumentEntity"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO documents (name, content, version, source_type, scene, visibility,
+                               doc_version, effective_label, scope, expiry_date, status,
+                               created_by, created_at, updated_at)
+        VALUES (#{name}, #{content}, #{version}, #{sourceType}, #{scene}, #{visibility},
+                #{docVersion}, #{effectiveLabel}, #{scope}, #{expiryDate}, #{status},
+                #{createdBy}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <!-- 同名文档内容变化时原地升版，保持 name 唯一、版本递增 -->
+    <update id="updateByName" parameterType="com.payknow.server.entity.DocumentEntity">
+        UPDATE documents
+        SET content = #{content},
+            version = #{version},
+            source_type = #{sourceType},
+            scene = #{scene},
+            visibility = #{visibility},
+            doc_version = #{docVersion},
+            effective_label = #{effectiveLabel},
+            scope = #{scope},
+            expiry_date = #{expiryDate},
+            status = #{status},
+            updated_at = #{updatedAt}
+        WHERE name = #{name}
+    </update>
+
+    <select id="findByName" resultMap="documentResult">
+        SELECT <include refid="documentColumns"/> FROM documents WHERE name = #{name}
+    </select>
+
+    <select id="findById" resultMap="documentResult">
+        SELECT <include refid="documentColumns"/> FROM documents WHERE id = #{id}
+    </select>
+
+    <select id="findByScene" resultMap="documentResult">
+        SELECT <include refid="documentColumns"/> FROM documents WHERE scene = #{scene} ORDER BY name
+    </select>
+
+    <select id="findAll" resultMap="documentResult">
+        SELECT <include refid="documentColumns"/> FROM documents ORDER BY id
+    </select>
+
+    <select id="findAllVisible" resultMap="documentResult">
+        SELECT <include refid="documentColumns"/> FROM documents
+        WHERE <include refid="visibilityFilter"/> ORDER BY id
+    </select>
+
+    <select id="findByIdVisible" resultMap="documentResult">
+        SELECT <include refid="documentColumns"/> FROM documents
+        WHERE id = #{id} AND <include refid="visibilityFilter"/>
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM documents
+    </select>
+
+    <!-- replace 模式仅清空当前角色可见文档，避免低权限角色误删 ADMIN_ONLY 文档 -->
+    <delete id="deleteVisible">
+        DELETE FROM documents WHERE <include refid="visibilityFilter"/>
+    </delete>
+
+    <delete id="deleteByName">
+        DELETE FROM documents WHERE name = #{name}
+    </delete>
+</mapper>

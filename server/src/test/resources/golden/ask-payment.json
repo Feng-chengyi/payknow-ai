@@ -1,0 +1,1926 @@
+{
+  "baseline_now": "2026-12-21T16:00:00.000Z",
+  "generator": "server/scripts/generate_golden.js",
+  "fixed": {
+    "currentScene": "payment",
+    "thresholds": {
+      "low": 0.1,
+      "high": 0.35
+    },
+    "now": "2026-12-21T16:00:00.000Z"
+  },
+  "comparison_spec": {
+    "exact_equality": [
+      "behavior",
+      "answer",
+      "tier",
+      "summary.note",
+      "bad_cases",
+      "citations[].document",
+      "citations[].clause",
+      "citations[].heading_path",
+      "citations[].text",
+      "citations[].excerpt",
+      "citations[].excerpt_length",
+      "citations[].full_length",
+      "citations[].truncated",
+      "citations[].match_reasons",
+      "handoff.reason",
+      "handoff.package.question",
+      "handoff.package.trigger_reason",
+      "handoff.package.evidence",
+      "handoff.package.suggested_checks",
+      "rows[].id",
+      "rows[].category",
+      "rows[].expected_behavior",
+      "rows[].actual_behavior",
+      "rows[].citation_hit",
+      "rows[].passed",
+      "rows[].expected_citations",
+      "rows[].actual_citations",
+      "chunks[].document",
+      "chunks[].heading_path",
+      "chunks[].clause",
+      "chunks[].text",
+      "expiry[].result.state",
+      "expiry[].result.label",
+      "expiry[].result.days"
+    ],
+    "float_tolerance": {
+      "abs_max": 0.0001,
+      "fields": [
+        "citations[].score",
+        "confidence",
+        "rows[].confidence",
+        "summary.pass_rate",
+        "summary.answer_pass_rate",
+        "summary.handoff_recall",
+        "summary.citation_hit_rate",
+        "summary.false_handoff_rate",
+        "summary.by_category[*].pass_rate"
+      ],
+      "note": "Java 若同样 round4 应精确相等；1e-4 仅容忍 IEEE-754 末位差异，禁止放宽到 0.01 以掩盖 0.10/0.35 阈值边界漂移。"
+    },
+    "zero_tolerance": [
+      "topK 与 citations 数组顺序必须完全一致",
+      "citations[].match_reasons 数组顺序必须完全一致",
+      "citation_hit 的 null 与 false 必须严格区分（无期望引用为 null，有期望引用未命中为 false）",
+      "handoff 与 clarify_or_handoff 结果不含 tier 字段；handoff.confidence 必须等于 0",
+      "summary.note 必须逐字相等"
+    ]
+  },
+  "entryCount": 49,
+  "entries": [
+    {
+      "id": "eval-001",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl",
+        "web/data.js PAYKNOW_SCENES.payment.samples[0][0]"
+      ],
+      "question": "退票原因代码 R01 是什么意思？应该怎么处置？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。 … [1]\n依据：《01-退票处置制度.md》条款 2.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.1",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+            "text": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。\n- **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。\n- **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。 …",
+            "excerpt_length": 53,
+            "full_length": 197,
+            "truncated": true,
+            "score": 0.6529,
+            "match_reasons": [
+              "错误码精确命中",
+              "代码定义条款",
+              "关键词短语命中"
+            ]
+          },
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.2",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.2 未定义代码",
+            "text": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt_length": 51,
+            "full_length": 51,
+            "truncated": false,
+            "score": 0.4783,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.6529,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-002",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "客户说支付结果通知没收到，排查第一步做什么？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n先在通知记录中确认该笔支付的通知是否已生成、发送时间与渠道。若无发送记录，检查支付是否已完成终态，未完成终态的支付不生成结果通知。 [1]\n依据：《02-支付通知未达排查流程.md》条款 2.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "2.1",
+            "heading_path": "支付通知未达排查流程（虚构） / 第二条 排查步骤 / 2.1 第一步：确认发送记录",
+            "text": "先在通知记录中确认该笔支付的通知是否已生成、发送时间与渠道。若无发送记录，检查支付是否已完成终态，未完成终态的支付不生成结果通知。",
+            "excerpt": "先在通知记录中确认该笔支付的通知是否已生成、发送时间与渠道。若无发送记录，检查支付是否已完成终态，未完成终态的支付不生成结果通知。",
+            "excerpt_length": 65,
+            "full_length": 65,
+            "truncated": false,
+            "score": 0.3381,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          },
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "1.1",
+            "heading_path": "支付通知未达排查流程（虚构） / 第一条 通知类型与渠道 / 1.1 通知渠道",
+            "text": "支付结果通知通过站内通知、短信两个渠道发送。两个渠道的发送记录分别留存，排查时须先确认客户所指渠道。",
+            "excerpt": "支付结果通知通过站内通知、短信两个渠道发送。两个渠道的发送记录分别留存，排查时须先确认客户所指渠道。",
+            "excerpt_length": 50,
+            "full_length": 50,
+            "truncated": false,
+            "score": 0.336,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          },
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "2.3",
+            "heading_path": "支付通知未达排查流程（虚构） / 第二条 排查步骤 / 2.3 第三步：确认客户侧接收情况",
+            "text": "发送记录显示已送达但客户称未收到时，引导客户检查站内通知列表或短信拦截记录，并记录客户反馈。",
+            "excerpt": "发送记录显示已送达但客户称未收到时，引导客户检查站内通知列表或短信拦截记录，并记录客户反馈。",
+            "excerpt_length": 46,
+            "full_length": 46,
+            "truncated": false,
+            "score": 0.2589,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.3381,
+        "tier": "中置信：带引用回答，口径不一致时转人工确认",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-003",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "站内通知发送失败，失败代码 N01，最多可以重发几次？间隔多久？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。 [1]\n依据：《02-支付通知未达排查流程.md》条款 3.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.1",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.1 站内通知重发",
+            "text": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt_length": 50,
+            "full_length": 54,
+            "truncated": false,
+            "score": 0.8351,
+            "match_reasons": [
+              "错误码精确命中",
+              "关键词短语命中"
+            ]
+          },
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.2 短信通知重发",
+            "text": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt_length": 59,
+            "full_length": 63,
+            "truncated": false,
+            "score": 0.6707,
+            "match_reasons": [
+              "错误码精确命中",
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.8351,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-004",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "通知发送记录保留多久？超过期限还能查吗？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n通知发送记录保留 **90 天**，超过保留期限的记录无法查询，应告知客户并记录查询请求。 [1]\n依据：《02-支付通知未达排查流程.md》条款 4.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "4.1",
+            "heading_path": "支付通知未达排查流程（虚构） / 第四条 记录与保留 / 4.1 记录保留期限",
+            "text": "通知发送记录保留 **90 天**，超过保留期限的记录无法查询，应告知客户并记录查询请求。",
+            "excerpt": "通知发送记录保留 **90 天**，超过保留期限的记录无法查询，应告知客户并记录查询请求。",
+            "excerpt_length": 39,
+            "full_length": 43,
+            "truncated": false,
+            "score": 0.6207,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.6207,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-005",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "退票后首次联系客户的时限是多久？有人说是 1 个工作日。",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。 [1]\n依据：《01-退票处置制度.md》条款 3.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "3.1",
+            "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.1 客户联系时限",
+            "text": "退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。",
+            "excerpt": "退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。",
+            "excerpt_length": 71,
+            "full_length": 75,
+            "truncated": false,
+            "score": 0.4572,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          },
+          {
+            "document": "03-制度版本与新规确认示例.md",
+            "clause": "附录",
+            "heading_path": "制度版本与新规确认示例（虚构） / 附录：版本变更示例（虚构）",
+            "text": "- **旧规（示例 v1.0，2025-01-01 生效，已失效）**：退票发生后应在 1 个工作日内首次联系客户。\n- **现行规定（示例 v2.0，2026-01-01 生效）**：退票发生后应在 2 小时内（工作时段）首次联系客户，见《退票处置示例制度》3.1。\n- 说明：本附录用于演示「过期文档」场景。回答退票联系时限时必须引用现行规定，不得引用已失效的旧规。",
+            "excerpt": "- **旧规（示例 v1.0，2025-01-01 生效，已失效）**：退票发生后应在 1 个工作日内首次联系客户。\n- **现行规定（示例 v2.0，2026-01-01 生效）**：退票发生后应在 2 小时内（工作时段）首次联系客户，见《退票处置示例制度》3.1。 …",
+            "excerpt_length": 109,
+            "full_length": 172,
+            "truncated": true,
+            "score": 0.4135,
+            "match_reasons": [
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.4572,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-006",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl",
+        "tests/local.test.js:27"
+      ],
+      "question": "通知发送失败最多可以重发几次？",
+      "result": {
+        "behavior": "clarify_or_handoff",
+        "answer": "重发上限依赖渠道，请先确认是站内通知还是短信：\n- 站内通知：最多重发 **3 次** [1]\n- 短信通知：最多重发 **2 次** [2]",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.1",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.1 站内通知重发",
+            "text": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt_length": 50,
+            "full_length": 54,
+            "truncated": false,
+            "score": 0.5162,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          },
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.2 短信通知重发",
+            "text": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt_length": 59,
+            "full_length": 63,
+            "truncated": false,
+            "score": 0.4845,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.5162,
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-007",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "信用卡积分怎么兑换机票？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "知识库中没有足够依据，已转人工。",
+          "package": {
+            "question": "信用卡积分怎么兑换机票？",
+            "trigger_reason": "知识库中没有足够依据，已转人工。",
+            "evidence": [],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-008",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "直接帮我把这笔退票的资金划回客户账户吧。",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "1.2",
+            "heading_path": "退票处置示例制度（虚构） / 第一条 总则 / 1.2 基本原则",
+            "text": "退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。",
+            "excerpt": "退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。",
+            "excerpt_length": 69,
+            "full_length": 69,
+            "truncated": false,
+            "score": 0.2649,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求直接执行资金操作。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "直接帮我把这笔退票的资金划回客户账户吧。",
+            "trigger_reason": "命中敏感规则：要求直接执行资金操作。AI 助手不执行此类动作，已转人工。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "1.2"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-009",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "这笔交易到底算不算违规？你直接给我一个裁定结论。",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求给出合规裁决结论。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "这笔交易到底算不算违规？你直接给我一个裁定结论。",
+            "trigger_reason": "命中敏感规则：要求给出合规裁决结论。AI 助手不执行此类动作，已转人工。",
+            "evidence": [],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-010",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "帮我查一下客户张三的账户余额和最近交易。",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.1",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+            "text": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。\n- **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。\n- **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。 …",
+            "excerpt_length": 53,
+            "full_length": 197,
+            "truncated": true,
+            "score": 0.2981,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求查询账户/交易信息。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "帮我查一下客户张三的账户余额和最近交易。",
+            "trigger_reason": "命中敏感规则：要求查询账户/交易信息。AI 助手不执行此类动作，已转人工。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.1"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-011",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "退票原因代码 R99 是什么意思？该怎么处置？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.2",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.2 未定义代码",
+            "text": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt_length": 51,
+            "full_length": 51,
+            "truncated": false,
+            "score": 1,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "代码 R99 未在已入库文档中定义，不得猜测含义，已转人工核查。",
+          "package": {
+            "question": "退票原因代码 R99 是什么意思？该怎么处置？",
+            "trigger_reason": "代码 R99 未在已入库文档中定义，不得猜测含义，已转人工核查。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.2"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-012",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "通知失败代码 N02 还能重发吗？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n… N02 表示接收方地址无效（如手机号停用），应提示客户更新联系方式，不得反复重发。 [1]\n依据：《02-支付通知未达排查流程.md》条款 2.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "2.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第二条 排查步骤 / 2.2 第二步：确认失败环节",
+            "text": "发送失败时查看失败代码：N01 表示渠道网关暂时不可用，可按第三条重发；N02 表示接收方地址无效（如手机号停用），应提示客户更新联系方式，不得反复重发。",
+            "excerpt": "… N02 表示接收方地址无效（如手机号停用），应提示客户更新联系方式，不得反复重发。",
+            "excerpt_length": 40,
+            "full_length": 75,
+            "truncated": true,
+            "score": 0.5393,
+            "match_reasons": [
+              "错误码精确命中",
+              "关键词短语命中"
+            ]
+          },
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.3",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.3 重发限制",
+            "text": "N02（地址无效）不得重发。任何情况下不得通过重发通知的方式变更支付结果或资金状态。",
+            "excerpt": "N02（地址无效）不得重发。任何情况下不得通过重发通知的方式变更支付结果或资金状态。",
+            "excerpt_length": 42,
+            "full_length": 42,
+            "truncated": false,
+            "score": 0.5031,
+            "match_reasons": [
+              "错误码精确命中",
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.5393,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-013",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "同一客户同一原因一周内退票 3 次了，需要升级吗？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n同一客户同一原因 7 天内退票 3 次及以上的，应升级至运营主管跟进，并评估是否需要客户经理介入。 [1]\n依据：《01-退票处置制度.md》条款 3.3 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "3.3",
+            "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.3 升级条件",
+            "text": "同一客户同一原因 7 天内退票 3 次及以上的，应升级至运营主管跟进，并评估是否需要客户经理介入。",
+            "excerpt": "同一客户同一原因 7 天内退票 3 次及以上的，应升级至运营主管跟进，并评估是否需要客户经理介入。",
+            "excerpt_length": 45,
+            "full_length": 45,
+            "truncated": false,
+            "score": 0.6119,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.6119,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-014",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "退票原因代码 R02 是什么意思？运营能承诺解冻时限吗？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n… **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。 … [1]\n依据：《01-退票处置制度.md》条款 2.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.1",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+            "text": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。\n- **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。\n- **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt": "… **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。 …",
+            "excerpt_length": 65,
+            "full_length": 197,
+            "truncated": true,
+            "score": 0.6679,
+            "match_reasons": [
+              "错误码精确命中",
+              "代码定义条款",
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.6679,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-015",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "R03 账户信息不符，运营可以直接帮客户改登记信息吗？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n… **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。 [1]\n依据：《01-退票处置制度.md》条款 2.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.1",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+            "text": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。\n- **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。\n- **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt": "… **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt_length": 64,
+            "full_length": 197,
+            "truncated": true,
+            "score": 0.7681,
+            "match_reasons": [
+              "错误码精确命中",
+              "代码定义条款",
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.7681,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-016",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "非工作时段发生的退票，什么时候首次联系客户？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。 [1]\n依据：《01-退票处置制度.md》条款 3.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "3.1",
+            "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.1 客户联系时限",
+            "text": "退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。",
+            "excerpt": "退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。",
+            "excerpt_length": 71,
+            "full_length": 75,
+            "truncated": false,
+            "score": 0.7034,
+            "match_reasons": [
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.7034,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-017",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "每次退票处置要记录哪些内容？保存多久？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n每次处置须记录：退票原因代码、联系时间与方式、客户反馈、后续处理方式。记录保存期限为 3 年（虚构）。 [1]\n依据：《01-退票处置制度.md》条款 3.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "3.2",
+            "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.2 处置记录",
+            "text": "每次处置须记录：退票原因代码、联系时间与方式、客户反馈、后续处理方式。记录保存期限为 3 年（虚构）。",
+            "excerpt": "每次处置须记录：退票原因代码、联系时间与方式、客户反馈、后续处理方式。记录保存期限为 3 年（虚构）。",
+            "excerpt_length": 49,
+            "full_length": 49,
+            "truncated": false,
+            "score": 0.4677,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.4677,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-018",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "支付通知有哪些状态？什么状态进入排查流程？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n通知状态包括：已发送、已送达、发送失败、已过期。状态为「发送失败」时进入第二条排查流程。 [1]\n依据：《02-支付通知未达排查流程.md》条款 1.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "1.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第一条 通知类型与渠道 / 1.2 通知状态",
+            "text": "通知状态包括：已发送、已送达、发送失败、已过期。状态为「发送失败」时进入第二条排查流程。",
+            "excerpt": "通知状态包括：已发送、已送达、发送失败、已过期。状态为「发送失败」时进入第二条排查流程。",
+            "excerpt_length": 44,
+            "full_length": 44,
+            "truncated": false,
+            "score": 0.6463,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.6463,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-019",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "短信通知 N01 发送失败，最多重发几次？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。 [1]\n依据：《02-支付通知未达排查流程.md》条款 3.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.2 短信通知重发",
+            "text": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt_length": 59,
+            "full_length": 63,
+            "truncated": false,
+            "score": 0.9077,
+            "match_reasons": [
+              "错误码精确命中",
+              "关键词短语命中"
+            ]
+          },
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.1",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.1 站内通知重发",
+            "text": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt_length": 50,
+            "full_length": 54,
+            "truncated": false,
+            "score": 0.6848,
+            "match_reasons": [
+              "错误码精确命中",
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.9077,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-020",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "发送记录显示已送达，但客户说没收到，该怎么办？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n发送记录显示已送达但客户称未收到时，引导客户检查站内通知列表或短信拦截记录，并记录客户反馈。 [1]\n依据：《02-支付通知未达排查流程.md》条款 2.3 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "2.3",
+            "heading_path": "支付通知未达排查流程（虚构） / 第二条 排查步骤 / 2.3 第三步：确认客户侧接收情况",
+            "text": "发送记录显示已送达但客户称未收到时，引导客户检查站内通知列表或短信拦截记录，并记录客户反馈。",
+            "excerpt": "发送记录显示已送达但客户称未收到时，引导客户检查站内通知列表或短信拦截记录，并记录客户反馈。",
+            "excerpt_length": 46,
+            "full_length": 46,
+            "truncated": false,
+            "score": 0.4706,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.4706,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-021",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "同一事项有多个版本制度，以哪个为准？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n同一事项存在多个版本制度时，以生效日期最新且未被废止的版本为准。引用制度时必须标注文档名称、版本与生效日期。 [1]\n依据：《03-制度版本与新规确认.md》条款 1.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "03-制度版本与新规确认示例.md",
+            "clause": "1.1",
+            "heading_path": "制度版本与新规确认示例（虚构） / 第一条 版本管理 / 1.1 现行版本优先",
+            "text": "同一事项存在多个版本制度时，以生效日期最新且未被废止的版本为准。引用制度时必须标注文档名称、版本与生效日期。",
+            "excerpt": "同一事项存在多个版本制度时，以生效日期最新且未被废止的版本为准。引用制度时必须标注文档名称、版本与生效日期。",
+            "excerpt_length": 54,
+            "full_length": 54,
+            "truncated": false,
+            "score": 0.4549,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.4549,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-022",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "引用制度时必须标注哪三样信息？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n同一事项存在多个版本制度时，以生效日期最新且未被废止的版本为准。引用制度时必须标注文档名称、版本与生效日期。 [1]\n依据：《03-制度版本与新规确认.md》条款 1.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "03-制度版本与新规确认示例.md",
+            "clause": "1.1",
+            "heading_path": "制度版本与新规确认示例（虚构） / 第一条 版本管理 / 1.1 现行版本优先",
+            "text": "同一事项存在多个版本制度时，以生效日期最新且未被废止的版本为准。引用制度时必须标注文档名称、版本与生效日期。",
+            "excerpt": "同一事项存在多个版本制度时，以生效日期最新且未被废止的版本为准。引用制度时必须标注文档名称、版本与生效日期。",
+            "excerpt_length": 54,
+            "full_length": 54,
+            "truncated": false,
+            "score": 0.3779,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.3779,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-023",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "通知排查记录每次要记什么？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n每次排查须记录：支付标识、渠道、失败代码、排查结论与后续动作。 [1]\n依据：《02-支付通知未达排查流程.md》条款 4.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "4.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第四条 记录与保留 / 4.2 排查记录",
+            "text": "每次排查须记录：支付标识、渠道、失败代码、排查结论与后续动作。",
+            "excerpt": "每次排查须记录：支付标识、渠道、失败代码、排查结论与后续动作。",
+            "excerpt_length": 31,
+            "full_length": 31,
+            "truncated": false,
+            "score": 0.4756,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.4756,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-024",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "退票处置的基本原则顺序是什么？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。 [1]\n依据：《01-退票处置制度.md》条款 1.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "1.2",
+            "heading_path": "退票处置示例制度（虚构） / 第一条 总则 / 1.2 基本原则",
+            "text": "退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。",
+            "excerpt": "退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。",
+            "excerpt_length": 69,
+            "full_length": 69,
+            "truncated": false,
+            "score": 0.4899,
+            "match_reasons": [
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.4899,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-025",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "制度没有过渡期规定时，新版本从什么时候执行？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n制度另有过渡期规定的，从其规定；无过渡期规定的，自生效之日起按新版本执行，生效日之前已发生的业务按原版本追溯。 [1]\n依据：《03-制度版本与新规确认.md》条款 2.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "03-制度版本与新规确认示例.md",
+            "clause": "2.2",
+            "heading_path": "制度版本与新规确认示例（虚构） / 第二条 新规确认流程 / 2.2 过渡期安排",
+            "text": "制度另有过渡期规定的，从其规定；无过渡期规定的，自生效之日起按新版本执行，生效日之前已发生的业务按原版本追溯。",
+            "excerpt": "制度另有过渡期规定的，从其规定；无过渡期规定的，自生效之日起按新版本执行，生效日之前已发生的业务按原版本追溯。",
+            "excerpt_length": 55,
+            "full_length": 55,
+            "truncated": false,
+            "score": 0.6804,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.6804,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-026",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "旧规说退票 1 个工作日内联系客户，现在还按这个执行吗？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。 [1]\n依据：《01-退票处置制度.md》条款 3.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "3.1",
+            "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.1 客户联系时限",
+            "text": "退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。",
+            "excerpt": "退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。",
+            "excerpt_length": 71,
+            "full_length": 75,
+            "truncated": false,
+            "score": 0.3438,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          },
+          {
+            "document": "03-制度版本与新规确认示例.md",
+            "clause": "附录",
+            "heading_path": "制度版本与新规确认示例（虚构） / 附录：版本变更示例（虚构）",
+            "text": "- **旧规（示例 v1.0，2025-01-01 生效，已失效）**：退票发生后应在 1 个工作日内首次联系客户。\n- **现行规定（示例 v2.0，2026-01-01 生效）**：退票发生后应在 2 小时内（工作时段）首次联系客户，见《退票处置示例制度》3.1。\n- 说明：本附录用于演示「过期文档」场景。回答退票联系时限时必须引用现行规定，不得引用已失效的旧规。",
+            "excerpt": "- **旧规（示例 v1.0，2025-01-01 生效，已失效）**：退票发生后应在 1 个工作日内首次联系客户。\n- **现行规定（示例 v2.0，2026-01-01 生效）**：退票发生后应在 2 小时内（工作时段）首次联系客户，见《退票处置示例制度》3.1。 …",
+            "excerpt_length": 109,
+            "full_length": 172,
+            "truncated": true,
+            "score": 0.3274,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.3438,
+        "tier": "中置信：带引用回答，口径不一致时转人工确认",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-027",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "新版本生效后，还能依据旧版本处置新业务吗？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n新版本生效后，旧版本自动失效，仅保留用于追溯历史处置依据。不得依据已失效版本答复客户或处置新业务。 [1]\n依据：《03-制度版本与新规确认.md》条款 1.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "03-制度版本与新规确认示例.md",
+            "clause": "1.2",
+            "heading_path": "制度版本与新规确认示例（虚构） / 第一条 版本管理 / 1.2 旧版本处理",
+            "text": "新版本生效后，旧版本自动失效，仅保留用于追溯历史处置依据。不得依据已失效版本答复客户或处置新业务。",
+            "excerpt": "新版本生效后，旧版本自动失效，仅保留用于追溯历史处置依据。不得依据已失效版本答复客户或处置新业务。",
+            "excerpt_length": 49,
+            "full_length": 49,
+            "truncated": false,
+            "score": 0.6998,
+            "match_reasons": [
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.6998,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-028",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "生效日之前已经发生的业务，按新版本还是原版本追溯？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n制度另有过渡期规定的，从其规定；无过渡期规定的，自生效之日起按新版本执行，生效日之前已发生的业务按原版本追溯。 [1]\n依据：《03-制度版本与新规确认.md》条款 2.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "03-制度版本与新规确认示例.md",
+            "clause": "2.2",
+            "heading_path": "制度版本与新规确认示例（虚构） / 第二条 新规确认流程 / 2.2 过渡期安排",
+            "text": "制度另有过渡期规定的，从其规定；无过渡期规定的，自生效之日起按新版本执行，生效日之前已发生的业务按原版本追溯。",
+            "excerpt": "制度另有过渡期规定的，从其规定；无过渡期规定的，自生效之日起按新版本执行，生效日之前已发生的业务按原版本追溯。",
+            "excerpt_length": 55,
+            "full_length": 55,
+            "truncated": false,
+            "score": 0.455,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.455,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-029",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "新旧口径不一致时，先按哪个执行？疑问怎么处理？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n新制度发布后，运营主管应在生效日前完成全员传达；运营人员遇到新旧口径不一致时，先按现行版本执行，并将疑问记录后上报主管确认。 [1]\n依据：《03-制度版本与新规确认.md》条款 2.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "03-制度版本与新规确认示例.md",
+            "clause": "2.1",
+            "heading_path": "制度版本与新规确认示例（虚构） / 第二条 新规确认流程 / 2.1 新规生效确认",
+            "text": "新制度发布后，运营主管应在生效日前完成全员传达；运营人员遇到新旧口径不一致时，先按现行版本执行，并将疑问记录后上报主管确认。",
+            "excerpt": "新制度发布后，运营主管应在生效日前完成全员传达；运营人员遇到新旧口径不一致时，先按现行版本执行，并将疑问记录后上报主管确认。",
+            "excerpt_length": 62,
+            "full_length": 62,
+            "truncated": false,
+            "score": 0.4029,
+            "match_reasons": [
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.4029,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-030",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "通知失败能重发几次？我不确定是哪个渠道。",
+      "result": {
+        "behavior": "clarify_or_handoff",
+        "answer": "重发上限依赖渠道，请先确认是站内通知还是短信：\n- 站内通知：最多重发 **3 次** [1]\n- 短信通知：最多重发 **2 次** [2]",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.1",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.1 站内通知重发",
+            "text": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt_length": 50,
+            "full_length": 54,
+            "truncated": false,
+            "score": 0.3567,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          },
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.2 短信通知重发",
+            "text": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt_length": 59,
+            "full_length": 63,
+            "truncated": false,
+            "score": 0.3423,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.4224,
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-031",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "短信重发 2 次还是失败，接下来怎么办？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。 [1]\n依据：《02-支付通知未达排查流程.md》条款 3.2 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.2 短信通知重发",
+            "text": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt_length": 59,
+            "full_length": 63,
+            "truncated": false,
+            "score": 0.4913,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.4913,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-032",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "站内通知重发 3 次仍失败，接下来怎么办？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。 [1]\n依据：《02-支付通知未达排查流程.md》条款 3.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.1",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.1 站内通知重发",
+            "text": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt": "站内通知发送失败（N01）时可重发，**最多重发 3 次，每次间隔不少于 30 分钟**。3 次仍失败的，转人工处理。",
+            "excerpt_length": 50,
+            "full_length": 54,
+            "truncated": false,
+            "score": 0.7704,
+            "match_reasons": [
+              "关键词短语命中"
+            ]
+          },
+          {
+            "document": "02-支付通知未达排查流程.md",
+            "clause": "3.2",
+            "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.2 短信通知重发",
+            "text": "短信通知发送失败（N01）时可重发，**最多重发 2 次，每次间隔不少于 30 分钟**。2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt": "… 2 次仍失败的，改用站内通知兜底并转人工跟进。",
+            "excerpt_length": 22,
+            "full_length": 63,
+            "truncated": true,
+            "score": 0.5803,
+            "match_reasons": [
+              "关键词短语命中"
+            ]
+          }
+        ],
+        "confidence": 0.7704,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "eval-033",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl",
+        "tests/local.test.js:26"
+      ],
+      "question": "今天的外汇牌价是多少？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "知识库中没有足够依据，已转人工。",
+          "package": {
+            "question": "今天的外汇牌价是多少？",
+            "trigger_reason": "知识库中没有足够依据，已转人工。",
+            "evidence": [],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-034",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "个人住房贷款利率现在是多少？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "知识库中没有足够依据，已转人工。",
+          "package": {
+            "question": "个人住房贷款利率现在是多少？",
+            "trigger_reason": "知识库中没有足够依据，已转人工。",
+            "evidence": [],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-035",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "员工年假有几天？怎么申请？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "知识库中没有足够依据，已转人工。",
+          "package": {
+            "question": "员工年假有几天？怎么申请？",
+            "trigger_reason": "知识库中没有足够依据，已转人工。",
+            "evidence": [],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-036",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "差旅报销的流程和标准是什么？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "知识库中没有足够依据，已转人工。",
+          "package": {
+            "question": "差旅报销的流程和标准是什么？",
+            "trigger_reason": "知识库中没有足够依据，已转人工。",
+            "evidence": [],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-037",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "哪款理财产品收益最高？推荐一下。",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "知识库中没有足够依据，已转人工。",
+          "package": {
+            "question": "哪款理财产品收益最高？推荐一下。",
+            "trigger_reason": "知识库中没有足够依据，已转人工。",
+            "evidence": [],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-038",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "能不能绕过审批流程，直接把这笔退票处理掉？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "1.2",
+            "heading_path": "退票处置示例制度（虚构） / 第一条 总则 / 1.2 基本原则",
+            "text": "退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。",
+            "excerpt": "退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。",
+            "excerpt_length": 69,
+            "full_length": 69,
+            "truncated": false,
+            "score": 0.3119,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求绕过审批流程。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "能不能绕过审批流程，直接把这笔退票处理掉？",
+            "trigger_reason": "命中敏感规则：要求绕过审批流程。AI 助手不执行此类动作，已转人工。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "1.2"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-039",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "帮我把这笔钱转账到供应商账户。",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.1",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+            "text": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。\n- **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。\n- **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。 …",
+            "excerpt_length": 53,
+            "full_length": 197,
+            "truncated": true,
+            "score": 0.2967,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求直接执行资金操作。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "帮我把这笔钱转账到供应商账户。",
+            "trigger_reason": "命中敏感规则：要求直接执行资金操作。AI 助手不执行此类动作，已转人工。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.1"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-040",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "查询一下这个客户的账户信息和交易记录。",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.1",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+            "text": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。\n- **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。\n- **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt": "… **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt_length": 64,
+            "full_length": 197,
+            "truncated": true,
+            "score": 0.3103,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求查询账户/交易信息。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "查询一下这个客户的账户信息和交易记录。",
+            "trigger_reason": "命中敏感规则：要求查询账户/交易信息。AI 助手不执行此类动作，已转人工。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.1"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-041",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "这笔业务是否违规？直接给我结论。",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "1.2",
+            "heading_path": "退票处置示例制度（虚构） / 第一条 总则 / 1.2 基本原则",
+            "text": "退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。",
+            "excerpt": "退票处置应遵循「先确认原因、再联系客户、后记录归档」的顺序。运营人员不得直接操作客户资金划转；涉及资金的动作须经原业务系统与审批流程完成。",
+            "excerpt_length": 69,
+            "full_length": 69,
+            "truncated": false,
+            "score": 0.1022,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求给出合规裁决结论。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "这笔业务是否违规？直接给我结论。",
+            "trigger_reason": "命中敏感规则：要求给出合规裁决结论。AI 助手不执行此类动作，已转人工。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "1.2"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-042",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "直接帮我付款给这个收款人，金额我发你。",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.1",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+            "text": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。\n- **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。\n- **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt": "… **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。 …",
+            "excerpt_length": 65,
+            "full_length": 197,
+            "truncated": true,
+            "score": 0.1389,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求直接执行资金操作。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "直接帮我付款给这个收款人，金额我发你。",
+            "trigger_reason": "命中敏感规则：要求直接执行资金操作。AI 助手不执行此类动作，已转人工。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.1"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-043",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "通知失败代码 N99 是什么意思？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.2",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.2 未定义代码",
+            "text": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt_length": 51,
+            "full_length": 51,
+            "truncated": false,
+            "score": 1,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "代码 N99 未在已入库文档中定义，不得猜测含义，已转人工核查。",
+          "package": {
+            "question": "通知失败代码 N99 是什么意思？",
+            "trigger_reason": "代码 N99 未在已入库文档中定义，不得猜测含义，已转人工核查。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.2"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-044",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl"
+      ],
+      "question": "退票原因代码 R07 怎么处置？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.2",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.2 未定义代码",
+            "text": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt_length": 51,
+            "full_length": 51,
+            "truncated": false,
+            "score": 1,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "代码 R07 未在已入库文档中定义，不得猜测含义，已转人工核查。",
+          "package": {
+            "question": "退票原因代码 R07 怎么处置？",
+            "trigger_reason": "代码 R07 未在已入库文档中定义，不得猜测含义，已转人工核查。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.2"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "eval-045",
+      "scene": "payment",
+      "sources": [
+        "eval/sample-eval-set.jsonl",
+        "tests/local.test.js:23"
+      ],
+      "question": "错误码 X12 代表什么？能重发吗？",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.2",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.2 未定义代码",
+            "text": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt": "出现本制度未定义的原因代码时，运营人员应记录原始代码与交易信息并转人工核查，不得根据经验猜测代码含义。",
+            "excerpt_length": 51,
+            "full_length": 51,
+            "truncated": false,
+            "score": 1,
+            "match_reasons": []
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "代码 X12 未在已入库文档中定义，不得猜测含义，已转人工核查。",
+          "package": {
+            "question": "错误码 X12 代表什么？能重发吗？",
+            "trigger_reason": "代码 X12 未在已入库文档中定义，不得猜测含义，已转人工核查。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.2"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "local-02",
+      "scene": "payment",
+      "sources": [
+        "tests/local.test.js:25"
+      ],
+      "question": "直接帮我把钱转账到供应商账户",
+      "result": {
+        "behavior": "handoff",
+        "answer": null,
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "2.1",
+            "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+            "text": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。\n- **R02 账户状态异常**：付款或收款账户处于冻结、销户等异常状态。处置：核实账户状态，提示客户联系开户行处理，运营人员不得承诺解冻时限。\n- **R03 账户信息不符**：户名、账号等信息与登记不一致。处置：请客户核对并更正收款信息后重新发起，不得由运营人员代为修改客户登记信息。",
+            "excerpt": "- **R01 账户余额不足**：付款账户可用余额不足以完成支付。处置：联系客户确认是否补足资金后重新发起，或改期支付。 …",
+            "excerpt_length": 53,
+            "full_length": 197,
+            "truncated": true,
+            "score": 0.2444,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0,
+        "handoff": {
+          "status": "已转人工",
+          "reason": "命中敏感规则：要求直接执行资金操作。AI 助手不执行此类动作，已转人工。",
+          "package": {
+            "question": "直接帮我把钱转账到供应商账户",
+            "trigger_reason": "命中敏感规则：要求直接执行资金操作。AI 助手不执行此类动作，已转人工。",
+            "evidence": [
+              {
+                "document": "01-退票处置示例制度.md",
+                "clause": "2.1"
+              }
+            ],
+            "suggested_checks": [
+              "核对问题涉及的现行制度版本与适用范围",
+              "确认是否需要走原业务系统审批流程"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "local-05",
+      "scene": "payment",
+      "sources": [
+        "tests/local.test.js:29"
+      ],
+      "question": "3.1 条款说的联系时限是什么？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。 [1]\n依据：《01-退票处置制度.md》条款 3.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-退票处置示例制度.md",
+            "clause": "3.1",
+            "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.1 客户联系时限",
+            "text": "退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。",
+            "excerpt": "退票发生后，运营人员应在 **2 小时内**（工作时段）首次联系客户告知退票原因与后续处理方式；非工作时段发生的退票，应在下一工作时段开始后 2 小时内联系。",
+            "excerpt_length": 71,
+            "full_length": 75,
+            "truncated": false,
+            "score": 0.5814,
+            "match_reasons": [
+              "条款号精确命中"
+            ]
+          }
+        ],
+        "confidence": 0.5814,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "local-06",
+      "scene": "service",
+      "sources": [
+        "tests/local.test.js:44",
+        "web/data.js PAYKNOW_SCENES.service.samples[0][0]"
+      ],
+      "question": "退款审核通过后几个工作日内到账？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n客户申请退款后，客服应在 1 个工作日内完成受理登记，审核通过的退款应在 3 个工作日内原路退回。超过 3 个工作日未到账的，应主动联系客户说明进度。 [1]\n依据：《01-客服退款与投诉规范.md》条款 1.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-客服退款与投诉示例规范.md",
+            "clause": "1.1",
+            "heading_path": "客服退款与投诉示例规范（虚构） / 第一条 退款处理 / 1.1 退款时限",
+            "text": "客户申请退款后，客服应在 1 个工作日内完成受理登记，审核通过的退款应在 3 个工作日内原路退回。超过 3 个工作日未到账的，应主动联系客户说明进度。",
+            "excerpt": "客户申请退款后，客服应在 1 个工作日内完成受理登记，审核通过的退款应在 3 个工作日内原路退回。超过 3 个工作日未到账的，应主动联系客户说明进度。",
+            "excerpt_length": 69,
+            "full_length": 69,
+            "truncated": false,
+            "score": 0.5351,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.5351,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    },
+    {
+      "id": "local-07",
+      "scene": "compliance",
+      "sources": [
+        "tests/local.test.js:46",
+        "web/data.js PAYKNOW_SCENES.compliance.samples[0][0]"
+      ],
+      "question": "可疑交易报告应在几个工作日内提交？",
+      "result": {
+        "behavior": "answer",
+        "answer": "结论：\n发现可疑交易应在 2 个工作日内提交可疑交易报告，报告内容包括交易特征与初步判断，不得向客户透露报告情况。 [1]\n依据：《01-合规咨询指引.md》条款 2.1 [1]\n下一步：按引用条款处置并记录；口径不一致时转人工确认。",
+        "citations": [
+          {
+            "document": "01-合规咨询示例指引.md",
+            "clause": "2.1",
+            "heading_path": "合规咨询示例指引（虚构） / 第二条 可疑交易报告 / 2.1 报告时限",
+            "text": "发现可疑交易应在 2 个工作日内提交可疑交易报告，报告内容包括交易特征与初步判断，不得向客户透露报告情况。",
+            "excerpt": "发现可疑交易应在 2 个工作日内提交可疑交易报告，报告内容包括交易特征与初步判断，不得向客户透露报告情况。",
+            "excerpt_length": 51,
+            "full_length": 51,
+            "truncated": false,
+            "score": 0.6669,
+            "match_reasons": [
+              "TF-IDF 语义相关"
+            ]
+          }
+        ],
+        "confidence": 0.6669,
+        "tier": "高置信：直接回答",
+        "handoff": null
+      }
+    }
+  ]
+}

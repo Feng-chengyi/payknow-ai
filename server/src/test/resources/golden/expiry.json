@@ -1,0 +1,105 @@
+{
+  "baseline_now": "2026-12-21T16:00:00.000Z",
+  "generator": "server/scripts/generate_golden.js",
+  "fixed": {
+    "currentScene": "payment",
+    "thresholds": {
+      "low": 0.1,
+      "high": 0.35
+    },
+    "now": "2026-12-21T16:00:00.000Z"
+  },
+  "comparison_spec": {
+    "exact_equality": [
+      "behavior",
+      "answer",
+      "tier",
+      "summary.note",
+      "bad_cases",
+      "citations[].document",
+      "citations[].clause",
+      "citations[].heading_path",
+      "citations[].text",
+      "citations[].excerpt",
+      "citations[].excerpt_length",
+      "citations[].full_length",
+      "citations[].truncated",
+      "citations[].match_reasons",
+      "handoff.reason",
+      "handoff.package.question",
+      "handoff.package.trigger_reason",
+      "handoff.package.evidence",
+      "handoff.package.suggested_checks",
+      "rows[].id",
+      "rows[].category",
+      "rows[].expected_behavior",
+      "rows[].actual_behavior",
+      "rows[].citation_hit",
+      "rows[].passed",
+      "rows[].expected_citations",
+      "rows[].actual_citations",
+      "chunks[].document",
+      "chunks[].heading_path",
+      "chunks[].clause",
+      "chunks[].text",
+      "expiry[].result.state",
+      "expiry[].result.label",
+      "expiry[].result.days"
+    ],
+    "float_tolerance": {
+      "abs_max": 0.0001,
+      "fields": [
+        "citations[].score",
+        "confidence",
+        "rows[].confidence",
+        "summary.pass_rate",
+        "summary.answer_pass_rate",
+        "summary.handoff_recall",
+        "summary.citation_hit_rate",
+        "summary.false_handoff_rate",
+        "summary.by_category[*].pass_rate"
+      ],
+      "note": "Java 若同样 round4 应精确相等；1e-4 仅容忍 IEEE-754 末位差异，禁止放宽到 0.01 以掩盖 0.10/0.35 阈值边界漂移。"
+    },
+    "zero_tolerance": [
+      "topK 与 citations 数组顺序必须完全一致",
+      "citations[].match_reasons 数组顺序必须完全一致",
+      "citation_hit 的 null 与 false 必须严格区分（无期望引用为 null，有期望引用未命中为 false）",
+      "handoff 与 clarify_or_handoff 结果不含 tier 字段；handoff.confidence 必须等于 0",
+      "summary.note 必须逐字相等"
+    ]
+  },
+  "now": "2026-12-21T16:00:00.000Z",
+  "cases": [
+    {
+      "id": "expired",
+      "meta": {
+        "expiry": "2026-06-30"
+      },
+      "result": {
+        "state": "expired",
+        "label": "已过期 174 天",
+        "days": -174
+      }
+    },
+    {
+      "id": "expiring",
+      "meta": {
+        "expiry": "2027-01-15"
+      },
+      "result": {
+        "state": "expiring",
+        "label": "25 天后到期",
+        "days": 25
+      }
+    },
+    {
+      "id": "none",
+      "meta": {},
+      "result": {
+        "state": "none",
+        "label": "未标有效期"
+      }
+    }
+  ]
+}

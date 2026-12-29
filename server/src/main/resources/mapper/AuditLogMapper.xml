@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.payknow.server.mapper.AuditLogMapper">
+
+    <resultMap id="auditLogResult" type="com.payknow.server.entity.AuditLogEntity">
+        <id property="id" column="id"/>
+        <result property="eventTime" column="event_time"/>
+        <result property="actor" column="actor"/>
+        <result property="role" column="role"/>
+        <result property="scene" column="scene"/>
+        <result property="action" column="action"/>
+        <result property="detail" column="detail"/>
+        <result property="ip" column="ip"/>
+        <result property="result" column="result"/>
+    </resultMap>
+
+    <sql id="auditLogColumns">
+        id, event_time, actor, role, scene, action, detail, ip, result
+    </sql>
+
+    <!-- append-only：只提供 insert 与查询，不提供 UPDATE / DELETE -->
+    <insert id="insert" parameterType="com.payknow.server.entity.AuditLogEntity"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO audit_logs (event_time, actor, role, scene, action, detail, ip, result)
+        VALUES (#{eventTime}, #{actor}, #{role}, #{scene}, #{action}, #{detail}, #{ip}, #{result})
+    </insert>
+
+    <select id="findRecent" resultMap="auditLogResult">
+        SELECT <include refid="auditLogColumns"/> FROM audit_logs ORDER BY id DESC LIMIT #{limit}
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM audit_logs
+    </select>
+
+    <!-- P4 分页与条件查询：actor 由服务端按角色强制注入，防止 OPERATOR 查他人 -->
+    <sql id="auditFilter">
+        <if test="actor != null and actor != ''"> AND actor = #{actor} </if>
+        <if test="from != null"> AND event_time &gt;= #{from} </if>
+        <if test="to != null"> AND event_time &lt;= #{to} </if>
+        <if test="action != null and action != ''"> AND action = #{action} </if>
+    </sql>
+
+    <select id="findByFilter" resultMap="auditLogResult">
+        SELECT <include refid="auditLogColumns"/> FROM audit_logs
+        WHERE 1 = 1 <include refid="auditFilter"/>
+        ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByFilter" resultType="int">
+        SELECT COUNT(*) FROM audit_logs
+        WHERE 1 = 1 <include refid="auditFilter"/>
+    </select>
+</mapper>

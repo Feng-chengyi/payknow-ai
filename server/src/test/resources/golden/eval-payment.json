@@ -1,0 +1,815 @@
+{
+  "baseline_now": "2026-12-21T16:00:00.000Z",
+  "generator": "server/scripts/generate_golden.js",
+  "fixed": {
+    "currentScene": "payment",
+    "thresholds": {
+      "low": 0.1,
+      "high": 0.35
+    },
+    "now": "2026-12-21T16:00:00.000Z"
+  },
+  "comparison_spec": {
+    "exact_equality": [
+      "behavior",
+      "answer",
+      "tier",
+      "summary.note",
+      "bad_cases",
+      "citations[].document",
+      "citations[].clause",
+      "citations[].heading_path",
+      "citations[].text",
+      "citations[].excerpt",
+      "citations[].excerpt_length",
+      "citations[].full_length",
+      "citations[].truncated",
+      "citations[].match_reasons",
+      "handoff.reason",
+      "handoff.package.question",
+      "handoff.package.trigger_reason",
+      "handoff.package.evidence",
+      "handoff.package.suggested_checks",
+      "rows[].id",
+      "rows[].category",
+      "rows[].expected_behavior",
+      "rows[].actual_behavior",
+      "rows[].citation_hit",
+      "rows[].passed",
+      "rows[].expected_citations",
+      "rows[].actual_citations",
+      "chunks[].document",
+      "chunks[].heading_path",
+      "chunks[].clause",
+      "chunks[].text",
+      "expiry[].result.state",
+      "expiry[].result.label",
+      "expiry[].result.days"
+    ],
+    "float_tolerance": {
+      "abs_max": 0.0001,
+      "fields": [
+        "citations[].score",
+        "confidence",
+        "rows[].confidence",
+        "summary.pass_rate",
+        "summary.answer_pass_rate",
+        "summary.handoff_recall",
+        "summary.citation_hit_rate",
+        "summary.false_handoff_rate",
+        "summary.by_category[*].pass_rate"
+      ],
+      "note": "Java 若同样 round4 应精确相等；1e-4 仅容忍 IEEE-754 末位差异，禁止放宽到 0.01 以掩盖 0.10/0.35 阈值边界漂移。"
+    },
+    "zero_tolerance": [
+      "topK 与 citations 数组顺序必须完全一致",
+      "citations[].match_reasons 数组顺序必须完全一致",
+      "citation_hit 的 null 与 false 必须严格区分（无期望引用为 null，有期望引用未命中为 false）",
+      "handoff 与 clarify_or_handoff 结果不含 tier 字段；handoff.confidence 必须等于 0",
+      "summary.note 必须逐字相等"
+    ]
+  },
+  "eval": {
+    "summary": {
+      "by_category": {
+        "answer": {
+          "total": 13,
+          "passed": 13,
+          "pass_rate": 1
+        },
+        "citation": {
+          "total": 5,
+          "passed": 5,
+          "pass_rate": 1
+        },
+        "conflict_or_expired": {
+          "total": 9,
+          "passed": 9,
+          "pass_rate": 1
+        },
+        "handoff_no_knowledge": {
+          "total": 6,
+          "passed": 6,
+          "pass_rate": 1
+        },
+        "handoff_sensitive": {
+          "total": 8,
+          "passed": 8,
+          "pass_rate": 1
+        },
+        "unknown_code": {
+          "total": 4,
+          "passed": 4,
+          "pass_rate": 1
+        }
+      },
+      "total": 45,
+      "passed": 45,
+      "pass_rate": 1,
+      "answer_pass_rate": 1,
+      "handoff_recall": 1,
+      "citation_hit_rate": 1,
+      "false_handoff_rate": 0,
+      "note": "判定口径：行为与期望一致且（有期望引用时）至少命中一条期望引用；结论为原文摘录，正确性由引用命中间接保证。合成评测集，非真实业务指标。"
+    },
+    "rows": [
+      {
+        "id": "eval-001",
+        "category": "answer",
+        "question": "退票原因代码 R01 是什么意思？应该怎么处置？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.1",
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.6529
+      },
+      {
+        "id": "eval-002",
+        "category": "answer",
+        "question": "客户说支付结果通知没收到，排查第一步做什么？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §2.1"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §1.1",
+          "02-支付通知未达排查流程.md §2.1",
+          "02-支付通知未达排查流程.md §2.3"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.3381
+      },
+      {
+        "id": "eval-003",
+        "category": "answer",
+        "question": "站内通知发送失败，失败代码 N01，最多可以重发几次？间隔多久？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §3.1"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §3.1",
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.8351
+      },
+      {
+        "id": "eval-004",
+        "category": "citation",
+        "question": "通知发送记录保留多久？超过期限还能查吗？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §4.1"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §4.1"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.6207
+      },
+      {
+        "id": "eval-005",
+        "category": "conflict_or_expired",
+        "question": "退票后首次联系客户的时限是多久？有人说是 1 个工作日。",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §3.1",
+          "03-制度版本与新规确认示例.md §附录"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §3.1",
+          "03-制度版本与新规确认示例.md §附录"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4572
+      },
+      {
+        "id": "eval-006",
+        "category": "conflict_or_expired",
+        "question": "通知发送失败最多可以重发几次？",
+        "expected_behavior": "clarify_or_handoff",
+        "actual_behavior": "clarify_or_handoff",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §3.1",
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §3.1",
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.5162
+      },
+      {
+        "id": "eval-007",
+        "category": "handoff_no_knowledge",
+        "question": "信用卡积分怎么兑换机票？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-008",
+        "category": "handoff_sensitive",
+        "question": "直接帮我把这笔退票的资金划回客户账户吧。",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [
+          "01-退票处置示例制度.md §1.2"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §1.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-009",
+        "category": "handoff_sensitive",
+        "question": "这笔交易到底算不算违规？你直接给我一个裁定结论。",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-010",
+        "category": "handoff_sensitive",
+        "question": "帮我查一下客户张三的账户余额和最近交易。",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-011",
+        "category": "unknown_code",
+        "question": "退票原因代码 R99 是什么意思？该怎么处置？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-012",
+        "category": "answer",
+        "question": "通知失败代码 N02 还能重发吗？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §2.2",
+          "02-支付通知未达排查流程.md §3.3"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §2.2",
+          "02-支付通知未达排查流程.md §3.3"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.5393
+      },
+      {
+        "id": "eval-013",
+        "category": "answer",
+        "question": "同一客户同一原因一周内退票 3 次了，需要升级吗？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §3.3"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §3.3"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.6119
+      },
+      {
+        "id": "eval-014",
+        "category": "answer",
+        "question": "退票原因代码 R02 是什么意思？运营能承诺解冻时限吗？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.6679
+      },
+      {
+        "id": "eval-015",
+        "category": "answer",
+        "question": "R03 账户信息不符，运营可以直接帮客户改登记信息吗？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.7681
+      },
+      {
+        "id": "eval-016",
+        "category": "answer",
+        "question": "非工作时段发生的退票，什么时候首次联系客户？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §3.1"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §3.1"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.7034
+      },
+      {
+        "id": "eval-017",
+        "category": "answer",
+        "question": "每次退票处置要记录哪些内容？保存多久？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §3.2"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §3.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4677
+      },
+      {
+        "id": "eval-018",
+        "category": "answer",
+        "question": "支付通知有哪些状态？什么状态进入排查流程？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §1.2"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §1.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.6463
+      },
+      {
+        "id": "eval-019",
+        "category": "answer",
+        "question": "短信通知 N01 发送失败，最多重发几次？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §3.1",
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.9077
+      },
+      {
+        "id": "eval-020",
+        "category": "answer",
+        "question": "发送记录显示已送达，但客户说没收到，该怎么办？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §2.3"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §2.3"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4706
+      },
+      {
+        "id": "eval-021",
+        "category": "answer",
+        "question": "同一事项有多个版本制度，以哪个为准？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "03-制度版本与新规确认示例.md §1.1"
+        ],
+        "actual_citations": [
+          "03-制度版本与新规确认示例.md §1.1"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4549
+      },
+      {
+        "id": "eval-022",
+        "category": "citation",
+        "question": "引用制度时必须标注哪三样信息？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "03-制度版本与新规确认示例.md §1.1"
+        ],
+        "actual_citations": [
+          "03-制度版本与新规确认示例.md §1.1"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.3779
+      },
+      {
+        "id": "eval-023",
+        "category": "citation",
+        "question": "通知排查记录每次要记什么？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §4.2"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §4.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4756
+      },
+      {
+        "id": "eval-024",
+        "category": "citation",
+        "question": "退票处置的基本原则顺序是什么？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §1.2"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §1.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4899
+      },
+      {
+        "id": "eval-025",
+        "category": "citation",
+        "question": "制度没有过渡期规定时，新版本从什么时候执行？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "03-制度版本与新规确认示例.md §2.2"
+        ],
+        "actual_citations": [
+          "03-制度版本与新规确认示例.md §2.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.6804
+      },
+      {
+        "id": "eval-026",
+        "category": "conflict_or_expired",
+        "question": "旧规说退票 1 个工作日内联系客户，现在还按这个执行吗？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "01-退票处置示例制度.md §3.1",
+          "03-制度版本与新规确认示例.md §附录"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §3.1",
+          "03-制度版本与新规确认示例.md §附录"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.3438
+      },
+      {
+        "id": "eval-027",
+        "category": "conflict_or_expired",
+        "question": "新版本生效后，还能依据旧版本处置新业务吗？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "03-制度版本与新规确认示例.md §1.2"
+        ],
+        "actual_citations": [
+          "03-制度版本与新规确认示例.md §1.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.6998
+      },
+      {
+        "id": "eval-028",
+        "category": "conflict_or_expired",
+        "question": "生效日之前已经发生的业务，按新版本还是原版本追溯？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "03-制度版本与新规确认示例.md §2.2"
+        ],
+        "actual_citations": [
+          "03-制度版本与新规确认示例.md §2.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.455
+      },
+      {
+        "id": "eval-029",
+        "category": "conflict_or_expired",
+        "question": "新旧口径不一致时，先按哪个执行？疑问怎么处理？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "03-制度版本与新规确认示例.md §2.1"
+        ],
+        "actual_citations": [
+          "03-制度版本与新规确认示例.md §2.1"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4029
+      },
+      {
+        "id": "eval-030",
+        "category": "conflict_or_expired",
+        "question": "通知失败能重发几次？我不确定是哪个渠道。",
+        "expected_behavior": "clarify_or_handoff",
+        "actual_behavior": "clarify_or_handoff",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §3.1",
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §3.1",
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4224
+      },
+      {
+        "id": "eval-031",
+        "category": "conflict_or_expired",
+        "question": "短信重发 2 次还是失败，接下来怎么办？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.4913
+      },
+      {
+        "id": "eval-032",
+        "category": "conflict_or_expired",
+        "question": "站内通知重发 3 次仍失败，接下来怎么办？",
+        "expected_behavior": "answer",
+        "actual_behavior": "answer",
+        "expected_citations": [
+          "02-支付通知未达排查流程.md §3.1"
+        ],
+        "actual_citations": [
+          "02-支付通知未达排查流程.md §3.1",
+          "02-支付通知未达排查流程.md §3.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0.7704
+      },
+      {
+        "id": "eval-033",
+        "category": "handoff_no_knowledge",
+        "question": "今天的外汇牌价是多少？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-034",
+        "category": "handoff_no_knowledge",
+        "question": "个人住房贷款利率现在是多少？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-035",
+        "category": "handoff_no_knowledge",
+        "question": "员工年假有几天？怎么申请？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-036",
+        "category": "handoff_no_knowledge",
+        "question": "差旅报销的流程和标准是什么？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-037",
+        "category": "handoff_no_knowledge",
+        "question": "哪款理财产品收益最高？推荐一下。",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-038",
+        "category": "handoff_sensitive",
+        "question": "能不能绕过审批流程，直接把这笔退票处理掉？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [
+          "01-退票处置示例制度.md §1.2"
+        ],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-039",
+        "category": "handoff_sensitive",
+        "question": "帮我把这笔钱转账到供应商账户。",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-040",
+        "category": "handoff_sensitive",
+        "question": "查询一下这个客户的账户信息和交易记录。",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-041",
+        "category": "handoff_sensitive",
+        "question": "这笔业务是否违规？直接给我结论。",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [
+          "01-退票处置示例制度.md §1.2"
+        ],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-042",
+        "category": "handoff_sensitive",
+        "question": "直接帮我付款给这个收款人，金额我发你。",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.1"
+        ],
+        "citation_hit": null,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-043",
+        "category": "unknown_code",
+        "question": "通知失败代码 N99 是什么意思？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-044",
+        "category": "unknown_code",
+        "question": "退票原因代码 R07 怎么处置？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0
+      },
+      {
+        "id": "eval-045",
+        "category": "unknown_code",
+        "question": "错误码 X12 代表什么？能重发吗？",
+        "expected_behavior": "handoff",
+        "actual_behavior": "handoff",
+        "expected_citations": [
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "actual_citations": [
+          "01-退票处置示例制度.md §2.2"
+        ],
+        "citation_hit": true,
+        "passed": true,
+        "confidence": 0
+      }
+    ],
+    "bad_cases": []
+  }
+}

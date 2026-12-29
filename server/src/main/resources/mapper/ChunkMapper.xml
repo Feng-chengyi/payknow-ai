@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.payknow.server.mapper.ChunkMapper">
+
+    <resultMap id="chunkResult" type="com.payknow.server.entity.ChunkEntity">
+        <id property="id" column="id"/>
+        <result property="documentId" column="document_id"/>
+        <result property="sequence" column="sequence"/>
+        <result property="documentName" column="document_name"/>
+        <result property="headingPath" column="heading_path"/>
+        <result property="clause" column="clause"/>
+        <result property="text" column="text"/>
+        <result property="visibility" column="visibility"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="chunkColumns">
+        id, document_id, sequence, document_name, heading_path, clause, text, created_at
+    </sql>
+
+    <insert id="insert" parameterType="com.payknow.server.entity.ChunkEntity"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO chunks (document_id, sequence, document_name, heading_path, clause, text, created_at)
+        VALUES (#{documentId}, #{sequence}, #{documentName}, #{headingPath}, #{clause}, #{text}, #{createdAt})
+    </insert>
+
+    <!-- 批量插入：重建某文档片段时一次写入，减少往返次数 -->
+    <insert id="insertBatch" parameterType="java.util.List">
+        INSERT INTO chunks (document_id, sequence, document_name, heading_path, clause, text, created_at)
+        VALUES
+        <foreach collection="chunks" item="chunk" separator=",">
+            (#{chunk.documentId}, #{chunk.sequence}, #{chunk.documentName},
+             #{chunk.headingPath}, #{chunk.clause}, #{chunk.text}, #{chunk.createdAt})
+        </foreach>
+    </insert>
+
+    <select id="findByDocumentId" resultMap="chunkResult">
+        SELECT <include refid="chunkColumns"/> FROM chunks
+        WHERE document_id = #{documentId} ORDER BY sequence
+    </select>
+
+    <select id="findByDocumentName" resultMap="chunkResult">
+        SELECT <include refid="chunkColumns"/> FROM chunks
+        WHERE document_name = #{documentName} ORDER BY sequence
+    </select>
+
+    <!-- 全库快照按 documents.id ASC, chunks.sequence ASC 固定顺序，对齐 JS Map 插入顺序 -->
+    <select id="findAllJoinedOrdered" resultMap="chunkResult">
+        SELECT c.id, c.document_id, c.sequence, c.document_name, c.heading_path, c.clause, c.text,
+               d.visibility, c.created_at
+        FROM chunks c JOIN documents d ON d.id = c.document_id
+        ORDER BY d.id ASC, c.sequence ASC
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM chunks
+    </select>
+
+    <delete id="deleteByDocumentId">
+        DELETE FROM chunks WHERE document_id = #{documentId}
+    </delete>
+</mapper>

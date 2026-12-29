@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    # DB_CLOSE_DELAY=-1 保证 H2 内存库在连接池伸缩期间不被销毁
+    url: jdbc:h2:mem:payknow;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema-h2.sql
+  h2:
+    console:
+      # P2 安全链对 /h2-console/** 匿名放行并配置 frameOptions(SAMEORIGIN)，仅 dev 启用
+      enabled: true
+      path: /h2-console
+
+payknow:
+  seed:
+    enabled: true

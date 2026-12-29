@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: payknow-server
+  profiles:
+    # 默认启用 dev（H2 内存库），保证 clone 后零配置即可启动与跑测试
+    default: dev
+  jackson:
+    default-property-inclusion: non_null
+  autoconfigure:
+    # P3 加固：不使用 Spring Security 默认内存用户，消除「Using generated security password」与无用 bean
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+payknow:
+  jwt:
+    # P2 安全链已启用：无默认值，缺失或不足 32 字节时启动即失败
+    secret: ${PAYKNOW_JWT_SECRET:}
+    expire-seconds: ${PAYKNOW_JWT_EXPIRE_SECONDS:7200}
+  auth:
+    # 演示账号的 BCrypt 密码哈希由环境变量注入，仓库内不落明文密码
+    admin-password-bcrypt: ${PAYKNOW_ADMIN_PASSWORD_BCRYPT:}
+    operator-password-bcrypt: ${PAYKNOW_OPERATOR_PASSWORD_BCRYPT:}
+    readonly-password-bcrypt: ${PAYKNOW_READONLY_PASSWORD_BCRYPT:}
+  model:
+    # P3 env-only 模型代理：baseUrl / apiKey / model 三者齐备才算 configured，绝无默认密钥
+    base-url: ${PAYKNOW_MODEL_BASE_URL:}
+    api-key: ${PAYKNOW_MODEL_API_KEY:}
+    model-name: ${PAYKNOW_MODEL_NAME:}
+    timeout-ms: ${PAYKNOW_MODEL_TIMEOUT_MS:15000}
+    route-mode: ${PAYKNOW_MODEL_ROUTE_MODE:auto}
+    price-per-1k-tokens: ${PAYKNOW_PRICE_PER_1K_TOKENS:0.01}
+  seed:
+    enabled: ${PAYKNOW_SEED_ENABLED:true}
+    scene: ${PAYKNOW_SEED_SCENE:payment}
+    created-by: ${PAYKNOW_SEED_CREATED_BY:system-seed}

@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    # 连接串与账号密码全部走环境变量，仓库内不落明文凭据
+    url: ${PAYKNOW_MYSQL_URL:jdbc:mysql://127.0.0.1:3306/payknow?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${PAYKNOW_MYSQL_USER:payknow}
+    password: ${PAYKNOW_MYSQL_PASSWORD:}
+  sql:
+    init:
+      # MySQL 生产/联调环境由 DBA 或运维先手工执行 db/schema-mysql.sql，避免应用启动时自动改表
+      mode: never
+      schema-locations: classpath:db/schema-mysql.sql
+  h2:
+    console:
+      enabled: false

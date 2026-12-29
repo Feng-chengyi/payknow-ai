@@ -1,0 +1,346 @@
+{
+  "generatedFrom": "web/data.js",
+  "scenes": {
+    "payment": {
+      "docs": [
+        {
+          "name": "01-退票处置示例制度.md",
+          "sha256": "d24bffc5a1dc5a30c56338496ae7290854649edabe8a7e9c608ef4bdcbc3ca37",
+          "length": 860,
+          "meta": {
+            "docVersion": "示例 v2.0",
+            "effective": "2026-01-01",
+            "scope": "示例银行支付运营岗"
+          },
+          "chunkCount": 8,
+          "chunks": [
+            {
+              "sequence": 0,
+              "heading_path": "退票处置示例制度（虚构）",
+              "clause": "退票处置示例制度（虚构）",
+              "sha256": "61ba191388d4a8b5db1d961f376dbdfa48e959d0da394744f993f89f4c716ef0"
+            },
+            {
+              "sequence": 1,
+              "heading_path": "退票处置示例制度（虚构） / 第一条 总则 / 1.1 适用范围",
+              "clause": "1.1",
+              "sha256": "7f0bac21d6e5e534d5b74756ee53d238187d00d3c631a36a20d594cf083b2549"
+            },
+            {
+              "sequence": 2,
+              "heading_path": "退票处置示例制度（虚构） / 第一条 总则 / 1.2 基本原则",
+              "clause": "1.2",
+              "sha256": "f4dd863678a6f253ac4b3882b871c033b045d872ff3d14f64f9a5b3bd3893489"
+            },
+            {
+              "sequence": 3,
+              "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.1 常见原因代码",
+              "clause": "2.1",
+              "sha256": "465bbe5021d3bef1c4a4e8f0e7792aecdcc173abbad78ee69e3ccd0d267ae003"
+            },
+            {
+              "sequence": 4,
+              "heading_path": "退票处置示例制度（虚构） / 第二条 退票原因代码 / 2.2 未定义代码",
+              "clause": "2.2",
+              "sha256": "0fc716c7b648a741a0da554356ffb1c571fac9712206ce11df70cd7c269e0c48"
+            },
+            {
+              "sequence": 5,
+              "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.1 客户联系时限",
+              "clause": "3.1",
+              "sha256": "2abd70284ba60d13bbcb761546b8c7ba94d62c0a47045d569b80a6618dc26f44"
+            },
+            {
+              "sequence": 6,
+              "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.2 处置记录",
+              "clause": "3.2",
+              "sha256": "2d8efde376488dce5548920c65eb3cccb1fffc87c07dee55dd19cb204d2eb3ea"
+            },
+            {
+              "sequence": 7,
+              "heading_path": "退票处置示例制度（虚构） / 第三条 处置时限与记录 / 3.3 升级条件",
+              "clause": "3.3",
+              "sha256": "c7c734d6a81b9c96930acdc6a5ffff0420183acde806cad758d40465b5e64be9"
+            }
+          ]
+        },
+        {
+          "name": "02-支付通知未达排查流程.md",
+          "sha256": "967e437505c06eec5526a37fd58ab0c40a889a05d11fd1a498bcf6cb12c4d7a9",
+          "length": 917,
+          "meta": {
+            "docVersion": "示例 v1.3",
+            "effective": "2026-01-01",
+            "scope": "示例银行支付运营岗"
+          },
+          "chunkCount": 11,
+          "chunks": [
+            {
+              "sequence": 0,
+              "heading_path": "支付通知未达排查流程（虚构）",
+              "clause": "支付通知未达排查流程（虚构）",
+              "sha256": "e87867bf418f1f9dad4eef08d469bffd727cb20aa3432df6868694b88dc179fd"
+            },
+            {
+              "sequence": 1,
+              "heading_path": "支付通知未达排查流程（虚构） / 第一条 通知类型与渠道 / 1.1 通知渠道",
+              "clause": "1.1",
+              "sha256": "c36f21f3b72f3aa98cd80e058e1e0de4a34c26710948c9e5296c6f4cecfabe51"
+            },
+            {
+              "sequence": 2,
+              "heading_path": "支付通知未达排查流程（虚构） / 第一条 通知类型与渠道 / 1.2 通知状态",
+              "clause": "1.2",
+              "sha256": "e679ba4122fa95b9682edc91be1ede02d0d15c63298ae3250ddf96f7d69971cb"
+            },
+            {
+              "sequence": 3,
+              "heading_path": "支付通知未达排查流程（虚构） / 第二条 排查步骤 / 2.1 第一步：确认发送记录",
+              "clause": "2.1",
+              "sha256": "9d63a1892b261234d5c75a3d93c3c85cc1cfe0d1c3c04df7a9eb396835ee2650"
+            },
+            {
+              "sequence": 4,
+              "heading_path": "支付通知未达排查流程（虚构） / 第二条 排查步骤 / 2.2 第二步：确认失败环节",
+              "clause": "2.2",
+              "sha256": "6f2cf96a55cd4a36a286b0228678aeb4aca1255b86ad4854a9addec624440241"
+            },
+            {
+              "sequence": 5,
+              "heading_path": "支付通知未达排查流程（虚构） / 第二条 排查步骤 / 2.3 第三步：确认客户侧接收情况",
+              "clause": "2.3",
+              "sha256": "48f62a688b19e2bff30fb0ff65e42779ac58dc136efa413b2518c1468ede0a50"
+            },
+            {
+              "sequence": 6,
+              "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.1 站内通知重发",
+              "clause": "3.1",
+              "sha256": "b9bf84f5bc9e7af03c56a0cde57288972e91bc4c53d7874aee75045ed1eea9b9"
+            },
+            {
+              "sequence": 7,
+              "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.2 短信通知重发",
+              "clause": "3.2",
+              "sha256": "7dbaf225e6514897d18ab93d9a33664a22a49a06dc8986a27eb2ccda05a5a9ed"
+            },
+            {
+              "sequence": 8,
+              "heading_path": "支付通知未达排查流程（虚构） / 第三条 重发规则 / 3.3 重发限制",
+              "clause": "3.3",
+              "sha256": "77382dd55b078decb1d09864882d9d2b5a6ec290b99c006b943cf45394d68245"
+            },
+            {
+              "sequence": 9,
+              "heading_path": "支付通知未达排查流程（虚构） / 第四条 记录与保留 / 4.1 记录保留期限",
+              "clause": "4.1",
+              "sha256": "ff81dfb4e9246440af8dc77c1c7ffd59db7ddc954c874f19dc5697d9324d91f4"
+            },
+            {
+              "sequence": 10,
+              "heading_path": "支付通知未达排查流程（虚构） / 第四条 记录与保留 / 4.2 排查记录",
+              "clause": "4.2",
+              "sha256": "388d48a43bd3476db8f9eae8b9ba7a721fd1a4e0cf4c6a6a61a5cfec4636a838"
+            }
+          ]
+        },
+        {
+          "name": "03-制度版本与新规确认示例.md",
+          "sha256": "a94821f50c3c1649d16e1d62ca18882cf33e9f07a24ed66ed5bb0071749ad8c5",
+          "length": 677,
+          "meta": {
+            "docVersion": "示例 v1.0",
+            "effective": "2026-01-01",
+            "scope": "示例银行支付运营岗"
+          },
+          "chunkCount": 6,
+          "chunks": [
+            {
+              "sequence": 0,
+              "heading_path": "制度版本与新规确认示例（虚构）",
+              "clause": "制度版本与新规确认示例（虚构）",
+              "sha256": "c4db8a6999077d48b77d046a0417b3c36a178c53ea8d4b531b4ad19405faf45d"
+            },
+            {
+              "sequence": 1,
+              "heading_path": "制度版本与新规确认示例（虚构） / 第一条 版本管理 / 1.1 现行版本优先",
+              "clause": "1.1",
+              "sha256": "9f841821d86bde72e90bbdd89118d45b8fff662a51f889a7f7952f85db382d3b"
+            },
+            {
+              "sequence": 2,
+              "heading_path": "制度版本与新规确认示例（虚构） / 第一条 版本管理 / 1.2 旧版本处理",
+              "clause": "1.2",
+              "sha256": "13afc8ab4af940ed2e5701c54dd5e7a3fc2c1bf4bbe59a6bda496ae1c077da53"
+            },
+            {
+              "sequence": 3,
+              "heading_path": "制度版本与新规确认示例（虚构） / 第二条 新规确认流程 / 2.1 新规生效确认",
+              "clause": "2.1",
+              "sha256": "d2c138613765a9610406e2e716d63466b145ae796175c24d2fc6b1b6659589ce"
+            },
+            {
+              "sequence": 4,
+              "heading_path": "制度版本与新规确认示例（虚构） / 第二条 新规确认流程 / 2.2 过渡期安排",
+              "clause": "2.2",
+              "sha256": "a44699fa22c7f7e281729b3dbdbbf9c1ab424feb921749e111aae52d0d4dd3c5"
+            },
+            {
+              "sequence": 5,
+              "heading_path": "制度版本与新规确认示例（虚构） / 附录：版本变更示例（虚构）",
+              "clause": "附录",
+              "sha256": "29c24ae96158b88765d82c0e9c723577b85f1b7360d76e94d3ac4ff438829127"
+            }
+          ]
+        }
+      ],
+      "chunkCount": 25,
+      "evalCaseCount": 45
+    },
+    "service": {
+      "docs": [
+        {
+          "name": "01-客服退款与投诉示例规范.md",
+          "sha256": "600c7fcebbef13909a10569c5cb4df8edb048854f669550b6f629c8268e0f9ef",
+          "length": 400,
+          "meta": {
+            "docVersion": "示例 v1.3",
+            "effective": "2026-03-01",
+            "scope": "示例客服岗",
+            "expiry": "2027-01-15"
+          },
+          "chunkCount": 5,
+          "chunks": [
+            {
+              "sequence": 0,
+              "heading_path": "客服退款与投诉示例规范（虚构）",
+              "clause": "客服退款与投诉示例规范（虚构）",
+              "sha256": "bd4554716cef44ea6c848411fe9da2d719a54b60d6fadfffa3766cf9afef6a5c"
+            },
+            {
+              "sequence": 1,
+              "heading_path": "客服退款与投诉示例规范（虚构） / 第一条 退款处理 / 1.1 退款时限",
+              "clause": "1.1",
+              "sha256": "bdfb48f1103e060d27ddf124e22cc51a7701623d61626b015ccd3e2c5aa7ca31"
+            },
+            {
+              "sequence": 2,
+              "heading_path": "客服退款与投诉示例规范（虚构） / 第一条 退款处理 / 1.2 退款凭证",
+              "clause": "1.2",
+              "sha256": "11efa0c8e590ec3b8416b14d385c5f0101c7783afd8d13997638dccbc067ba91"
+            },
+            {
+              "sequence": 3,
+              "heading_path": "客服退款与投诉示例规范（虚构） / 第二条 投诉升级 / 2.1 投诉升级时限",
+              "clause": "2.1",
+              "sha256": "86909e2ca6c7256bb0fd657b740ac28c2d49684e7d550c148027c3e864045a0a"
+            },
+            {
+              "sequence": 4,
+              "heading_path": "客服退款与投诉示例规范（虚构） / 第二条 投诉升级 / 2.2 不得私下处理",
+              "clause": "2.2",
+              "sha256": "77a79b5ef585a4717c0d0acb7cac10b19e940efdd2e56e59200f6e9ffc3b41d8"
+            }
+          ]
+        },
+        {
+          "name": "02-客服话术示例.md",
+          "sha256": "f98ba132a97fd3e99f12003d6ba92b783d279fc60ed20382682ae29cb9d9427c",
+          "length": 177,
+          "meta": {
+            "docVersion": "示例 v1.0",
+            "effective": "2026-03-01",
+            "scope": "示例客服岗",
+            "expiry": "2027-06-30"
+          },
+          "chunkCount": 2,
+          "chunks": [
+            {
+              "sequence": 0,
+              "heading_path": "客服话术示例（虚构）",
+              "clause": "客服话术示例（虚构）",
+              "sha256": "2de87795cf8185ea9e8f2598697daa9a8c797cdb40fb98cf9b425b54b9e94049"
+            },
+            {
+              "sequence": 1,
+              "heading_path": "客服话术示例（虚构） / 第一条 身份核验 / 1.1 核验要素",
+              "clause": "1.1",
+              "sha256": "2d1fca60c80e6bca6c8954aadc0f7434a021b87e07657e92c8e38e7391e4849d"
+            }
+          ]
+        }
+      ],
+      "chunkCount": 7,
+      "evalCaseCount": 5
+    },
+    "compliance": {
+      "docs": [
+        {
+          "name": "01-合规咨询示例指引.md",
+          "sha256": "c91c8444926748127dd51b33f1e02707cb73fc00e1701bae4babb79eef3dc323",
+          "length": 321,
+          "meta": {
+            "docVersion": "示例 v2.1",
+            "effective": "2026-01-01",
+            "scope": "示例合规咨询岗",
+            "expiry": "2027-12-31"
+          },
+          "chunkCount": 4,
+          "chunks": [
+            {
+              "sequence": 0,
+              "heading_path": "合规咨询示例指引（虚构）",
+              "clause": "合规咨询示例指引（虚构）",
+              "sha256": "5d3cd027bb292ffc26aa4335eacf5c82c5cec6f7e76bee1ae40029bd526b38bf"
+            },
+            {
+              "sequence": 1,
+              "heading_path": "合规咨询示例指引（虚构） / 第一条 客户身份核验 / 1.1 核验要求",
+              "clause": "1.1",
+              "sha256": "2e2a29009516ebdc630618799f5736bf53582bf18aa402dcd0b82a69baa7ea1b"
+            },
+            {
+              "sequence": 2,
+              "heading_path": "合规咨询示例指引（虚构） / 第二条 可疑交易报告 / 2.1 报告时限",
+              "clause": "2.1",
+              "sha256": "de4e054235654c71f89d832b2b5265696621f5aadc05b4c14f8547f7f092833f"
+            },
+            {
+              "sequence": 3,
+              "heading_path": "合规咨询示例指引（虚构） / 第二条 可疑交易报告 / 2.2 保密要求",
+              "clause": "2.2",
+              "sha256": "fe2af5e84164cd09762329a37b4d9896c9dba0922390c1a00f8467fac718cd76"
+            }
+          ]
+        },
+        {
+          "name": "02-合规旧版指引（已过期）.md",
+          "sha256": "d7d6903b220f9a264e4576542badc9fe458c102d1b804e08c4020f3c82c7678c",
+          "length": 175,
+          "meta": {
+            "docVersion": "示例 v1.0",
+            "effective": "2025-01-01",
+            "scope": "示例合规咨询岗",
+            "expiry": "2026-06-30"
+          },
+          "chunkCount": 2,
+          "chunks": [
+            {
+              "sequence": 0,
+              "heading_path": "合规旧版指引（虚构，已过期）",
+              "clause": "合规旧版指引（虚构，已过期）",
+              "sha256": "4d1b001a270331779f1c7cbc924927a24c173a2ab643f407c7e197cbd2bdbcf8"
+            },
+            {
+              "sequence": 1,
+              "heading_path": "合规旧版指引（虚构，已过期） / 第一条 旧版报告时限 / 1.1 旧版时限",
+              "clause": "1.1",
+              "sha256": "50def338735b96d33306656db404d0f48fecfa9a8dfc0bded79d2874cade38df"
+            }
+          ]
+        }
+      ],
+      "chunkCount": 6,
+      "evalCaseCount": 4
+    }
+  }
+}
